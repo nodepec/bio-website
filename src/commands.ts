@@ -3,23 +3,28 @@ export type Route = typeof routes[number];
 export const themes = ['blue', 'cobalt', 'ice'] as const;
 export type Theme = typeof themes[number];
 
+const routeSet: ReadonlySet<string> = new Set(routes);
+const themeSet: ReadonlySet<string> = new Set(themes);
+
 export function isRoute(value: string): value is Route {
-  return routes.some(route => route === value);
+  return routeSet.has(value);
 }
 
 export function isTheme(value: string): value is Theme {
-  return themes.some(theme => theme === value);
+  return themeSet.has(value);
 }
 
-const files: Record<string, Route> = {
-  'profile.md': 'profile', 'profile.txt': 'profile', 'about.md': 'about',
-  'skills.json': 'skills', 'skills.txt': 'skills', 'projects.json': 'projects',
-  'links.sh': 'links', 'links.txt': 'links', 'field-notes.md': 'writeups',
-};
+// A Map, so untrusted names like "__proto__" can never resolve through a prototype.
+const files: ReadonlyMap<string, Route> = new Map([
+  ['profile.md', 'profile'], ['profile.txt', 'profile'], ['about.md', 'about'],
+  ['skills.json', 'skills'], ['skills.txt', 'skills'], ['projects.json', 'projects'],
+  ['links.sh', 'links'], ['links.txt', 'links'], ['field-notes.md', 'writeups'],
+]);
+const homePaths: ReadonlySet<string> = new Set(['', '~', '~/', '/', '..', '../']);
 
 export function resolveRoute(value: string): Route | undefined {
   const clean = value.replace(/^~\/?/, '').replace(/^\.?\//, '').replace(/\/$/, '').toLowerCase();
-  return isRoute(clean) ? clean : Object.hasOwn(files, clean) ? files[clean] : undefined;
+  return isRoute(clean) ? clean : files.get(clean);
 }
 
 /** Parse a small browser shell grammar. Nothing is evaluated or executed as code. */
@@ -56,7 +61,7 @@ export function formatUptime(ms: number): string {
   return hours ? `${hours}h ${minutes}m ${remainder}s` : `${minutes}m ${remainder}s`;
 }
 
-export const commandDescriptions: Record<string, string> = {
+export const commandDescriptions: Readonly<Record<string, string>> = {
   help: 'Show available commands',
   whoami: 'Show the profile',
   ls: 'List the bio files',
@@ -77,7 +82,17 @@ export const commandDescriptions: Record<string, string> = {
   exit: 'Return to the boot screen',
 };
 
-type Action =
+// Static output and lookups are built once rather than on every command or keystroke.
+const HELP = `${Object.entries(commandDescriptions).map(([name, description]) => `${name.padEnd(10)} ${description}`).join('\n')}
+
+↑ ↓ history · Tab autocomplete · / focus shell · Ctrl/Cmd K command palette
+This is a browser shell. Commands never run on your device.`;
+const commandNames = [...Object.keys(commandDescriptions), ...routes];
+const pathNames = [...routes, ...files.keys()];
+const pathCommands: ReadonlySet<string> = new Set(['cd', 'cat', 'open']);
+const perthDate = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Perth', dateStyle: 'full', timeStyle: 'long' });
+
+export type Action =
   | { type: 'navigate'; route: Route }
   | { type: 'theme'; theme: Theme }
   | { type: 'effects'; enabled: boolean }
@@ -93,18 +108,20 @@ export interface CommandContext {
   history: readonly string[];
 }
 
+const fail = (text: string): CommandResult => ({ text, error: true });
+const open = (route: Route): CommandResult => ({ text: `Opening ${route}/`, action: { type: 'navigate', route } });
+
 export function execute(raw: string, context: CommandContext): CommandResult {
   let tokens: string[];
   try { tokens = tokenize(raw); }
-  catch (error) { return { text: (error as Error).message, error: true }; }
+  catch (error) { return fail((error as Error).message); }
   const [first = '', ...args] = tokens;
   const command = first.toLowerCase();
   const argument = args[0] ?? '';
-  const fail = (text: string): CommandResult => ({ text, error: true });
   if (!command) return { text: '' };
-  if (isRoute(command)) return { text: `Opening ${command}/`, action: { type: 'navigate', route: command } };
+  if (isRoute(command)) return open(command);
   switch (command) {
-    case 'help': return { text: Object.entries(commandDescriptions).map(([name, description]) => `${name.padEnd(10)} ${description}`).join('\n') + '\n\n↑ ↓ history · Tab autocomplete · Ctrl/Cmd K command palette\nThis is a browser shell. Commands never run on your device.' };
+    case 'help': return { text: HELP };
     case 'whoami': return { text: 'nodepec\nCTF / web / cyber security\nPerth, Australia · learning + building' };
     case 'ls': return { text: 'profile.md  about.md  skills.json  projects/  writeups/  links.sh' };
     case 'pwd': return { text: `/home/nodepec/${context.route === 'profile' ? '' : context.route}` };
@@ -113,10 +130,10 @@ export function execute(raw: string, context: CommandContext): CommandResult {
     case 'open': {
       if (args.length > 1) return fail(`Usage: ${command} <page or file>`);
       if (!argument && command !== 'cd') return fail(`Usage: ${command} <page or file>. Try ${command} about.md`);
-      const route = ['', '~', '~/', '/', '..', '../'].includes(argument) ? 'profile' : argument === '.' ? context.route : resolveRoute(argument);
-      return route ? { text: `Opening ${route}/`, action: { type: 'navigate', route } } : fail(`No such page: ${argument}. Type ls to see the files.`);
+      const route = homePaths.has(argument) ? 'profile' : argument === '.' ? context.route : resolveRoute(argument);
+      return route ? open(route) : fail(`No such page: ${argument}. Type ls to see the files.`);
     }
-    case 'date': return { text: new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Perth', dateStyle: 'full', timeStyle: 'long' }).format(context.now) };
+    case 'date': return { text: perthDate.format(context.now) };
     case 'uptime': return { text: formatUptime(context.now - context.startedAt) };
     case 'history': return { text: context.history.map((entry, index) => `${String(index + 1).padStart(3)}  ${entry}`).join('\n') || 'No commands yet.' };
     case 'echo': return { text: args.join(' ') };
@@ -128,7 +145,7 @@ export function execute(raw: string, context: CommandContext): CommandResult {
     }
     case 'effects': {
       if (!argument) return { text: `Effects are ${context.effects ? 'on' : 'off'}. Usage: effects on | off` };
-      if (args.length !== 1 || !['on', 'off'].includes(argument)) return fail('Usage: effects on | off');
+      if (args.length !== 1 || (argument !== 'on' && argument !== 'off')) return fail('Usage: effects on | off');
       return { text: `Ambient effects ${argument}. The matrix command always runs when requested.`, action: { type: 'effects', enabled: argument === 'on' } };
     }
     case 'matrix': return { text: 'Follow the white rabbit. Press Esc to return.', action: { type: 'matrix' } };
@@ -142,12 +159,15 @@ export function execute(raw: string, context: CommandContext): CommandResult {
 
 export function complete(raw: string): string[] {
   const text = raw.trimStart();
-  if (!text.includes(' ')) return [...Object.keys(commandDescriptions), ...routes].filter(item => item.startsWith(text.toLowerCase()));
+  if (!text.includes(' ')) {
+    const prefix = text.toLowerCase();
+    return commandNames.filter(name => name.startsWith(prefix));
+  }
   const [command = '', ...rest] = text.split(' ');
   const prefix = rest.join(' ');
-  let options: readonly string[] = [];
-  if (['cd', 'cat', 'open'].includes(command)) options = [...routes, ...Object.keys(files)];
-  else if (command === 'theme') options = themes;
-  else if (command === 'effects') options = ['on', 'off'];
-  return options.filter(item => item.startsWith(prefix)).map(item => `${command} ${item}`);
+  const options: readonly string[] = pathCommands.has(command) ? pathNames
+    : command === 'theme' ? themes
+    : command === 'effects' ? ['on', 'off']
+    : [];
+  return options.filter(option => option.startsWith(prefix)).map(option => `${command} ${option}`);
 }
