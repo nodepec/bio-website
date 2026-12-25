@@ -10,7 +10,7 @@ const glyph = () => GLYPHS.charAt(Math.floor(Math.random() * GLYPHS.length));
 export function createMatrix(canvas: HTMLCanvasElement, onStop: () => void = () => {}, colors: () => MatrixColors = defaultColors) {
   const overlay = canvas.parentElement!;
   const context = canvas.getContext('2d');
-  const main = document.querySelector('main');
+  const app = document.querySelector<HTMLElement>('#app');
   const stopButton = document.querySelector<HTMLButtonElement>('#matrix-stop');
   const heads: number[] = [];
   let palette = defaultColors();
@@ -63,7 +63,7 @@ export function createMatrix(canvas: HTMLCanvasElement, onStop: () => void = () 
     running = false;
     cancelAnimationFrame(frame);
     overlay.hidden = true;
-    if (main) main.inert = false;
+    if (app) app.inert = false;
     window.removeEventListener('resize', resize);
     window.removeEventListener('keydown', dismiss, true);
     returnFocus?.focus({ preventScroll: true });
@@ -86,7 +86,7 @@ export function createMatrix(canvas: HTMLCanvasElement, onStop: () => void = () 
       returnFocus = document.activeElement as HTMLElement | null;
       palette = colors();
       overlay.hidden = false;
-      if (main) main.inert = true;
+      if (app) app.inert = true;
       running = true;
       previous = 0;
       resize();

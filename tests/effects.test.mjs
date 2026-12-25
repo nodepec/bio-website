@@ -11,7 +11,7 @@ test('Matrix plays on explicit request even with reduced motion and effects off,
   let frames = 0;
   let cancelled = false;
   const mocks = {
-    document: { documentElement: { dataset: { motion: 'off' } }, activeElement: { focus() { restoredFocus = true; } }, querySelector(selector) { return selector === 'main' ? main : button; }, addEventListener() {} },
+    document: { documentElement: { dataset: { motion: 'off' } }, activeElement: { focus() { restoredFocus = true; } }, querySelector(selector) { return selector === '#app' ? main : button; }, addEventListener() {} },
     window: { innerWidth: 800, innerHeight: 600, addEventListener(name, handler) { listeners.set(name, handler); }, removeEventListener(name) { listeners.delete(name); } },
     devicePixelRatio: 1,
     matchMedia() { throw new Error('Explicit Matrix must not consult system motion settings'); },

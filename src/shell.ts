@@ -1,90 +1,155 @@
-import { complete, execute, type Action, type CommandContext, type Route } from './commands.ts';
+import { decode } from './bytes.ts';
+import { commandList, complete, execute, type Action, type Context, type Span } from './commands.ts';
 import { $, setText } from './dom.ts';
+import { displayPath, HOME } from './files.ts';
 
 const MAX_ENTRIES = 60;
 const MAX_HISTORY = 100;
 
-export type ShellContext = Omit<CommandContext, 'now' | 'history'>;
+type ShellState = Omit<Context, 'cwd' | 'now' | 'history'>;
 
-/** The interactive prompt: history, completion, and literal (never HTML) output. */
-export function createShell(context: () => ShellContext, onAction: (action: Action) => void) {
-  const form = $<HTMLFormElement>('#command-form');
-  const input = $<HTMLInputElement>('#command-input');
-  const log = $('#console-log');
-  const path = $('#command-path');
+/** The prompt: history, completion, inline suggestions, and output built as text nodes (never HTML). */
+export function createShell(state: () => ShellState, onAction: (action: Action) => void) {
+  const shell = $('#shell');
+  const input = $<HTMLInputElement>('#command');
+  const ghost = $('#ghost');
+  const log = $('#shell-log');
+  const prompt = $('#cwd');
+  const toggle = $('#shell-toggle');
   const history: string[] = [];
+  let cwd = HOME;
   let cursor = 0;
   let draft = '';
+  let suggestion = '';
+  let queue = Promise.resolve();
 
-  function print(command: string, text: string, error = false) {
+  function setOpen(open: boolean) {
+    shell.classList.toggle('open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    if (open) log.scrollTop = log.scrollHeight;
+  }
+
+  /** Plain text, with web addresses as links. */
+  function appendText(parent: HTMLElement, text: string) {
+    for (const part of text.split(/(https:\/\/[^\s"'<>]+)/)) {
+      if (!part.startsWith('https://')) { parent.append(part); continue; }
+      const link = document.createElement('a');
+      link.href = link.textContent = part;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      parent.append(link);
+    }
+  }
+
+  function appendSpan(parent: HTMLElement, { text, tone, run: command }: Span) {
+    const node = document.createElement(command ? 'button' : 'span');
+    if (command) { (node as HTMLButtonElement).type = 'button'; node.dataset.command = command; }
+    if (tone) node.className = tone;
+    node.textContent = text;
+    parent.append(node);
+  }
+
+  function print(command: string, body?: (output: HTMLElement) => void, error = false) {
     const entry = document.createElement('div');
-    entry.className = 'command-entry';
-    const echo = entry.appendChild(document.createElement('div'));
-    echo.className = 'command-echo';
-    echo.textContent = `guest:${path.textContent}$ ${command}`;
-    if (text) {
+    entry.className = 'entry';
+    const typed = entry.appendChild(document.createElement('div'));
+    typed.className = 'typed';
+    typed.append(`${displayPath(cwd)} $ `);
+    typed.appendChild(document.createElement('b')).textContent = command;
+    if (body) {
       const output = entry.appendChild(document.createElement('pre'));
-      output.className = error ? 'command-result error' : 'command-result';
-      output.textContent = text;
+      if (error) output.className = 'error';
+      body(output);
     }
     log.append(entry);
-    // Bound the DOM as well as command history during long sessions.
+    // Bound the page during long sessions.
     while (log.childElementCount > MAX_ENTRIES) log.firstElementChild!.remove();
     log.scrollTop = log.scrollHeight;
   }
 
   function clear() { log.replaceChildren(); }
 
-  function run(raw: string) {
+  async function perform(command: string) {
+    const { bytes, spans, error, actions } = await execute(command, { ...state(), cwd, now: Date.now(), history });
+    const text = decode(bytes).replace(/\n$/, '');
+    if (!actions.some(action => action.type === 'clear')) {
+      print(command, error ? output => output.append(error)
+        : spans ? output => spans.forEach(span => appendSpan(output, span))
+        : text ? output => appendText(output, text) : undefined, !!error);
+    }
+    for (const action of actions) {
+      if (action.type === 'cwd') { cwd = action.path; setText(prompt, displayPath(cwd)); }
+      else if (action.type === 'clear') clear();
+      else onAction(action);
+    }
+  }
+
+  function run(raw: string, { quiet = false } = {}) {
     const command = raw.trim().slice(0, 500);
     if (!command) return;
-    if (history.at(-1) !== command) history.push(command);
-    if (history.length > MAX_HISTORY) history.shift();
-    cursor = history.length;
-    draft = '';
-    const result = execute(command, { ...context(), now: Date.now(), history });
-    if (result.action?.type === 'clear') { clear(); return; }
-    print(command, result.text, result.error);
-    if (result.action) onAction(result.action);
+    if (!quiet) {
+      if (history.at(-1) !== command) history.push(command);
+      if (history.length > MAX_HISTORY) history.shift();
+      cursor = history.length;
+      draft = '';
+      setOpen(true);
+    }
+    // Commands may be asynchronous, so they take turns.
+    queue = queue.then(() => perform(command)).catch((error: unknown) => { console.error(error); });
+  }
+
+  function setInput(value: string) {
+    input.value = value;
+    input.setSelectionRange(value.length, value.length);
+    suggest();
+  }
+
+  /** The most recent matching command, else the only possible completion, shown dimmed after the caret. */
+  function suggest() {
+    const value = input.value;
+    const matches = value.trim() ? complete(value, cwd) : [];
+    suggestion = !value.trim() ? '' : history.findLast(entry => entry.startsWith(value) && entry !== value) ?? (matches.length === 1 && matches[0] !== value ? matches[0]! : '');
+    const typed = document.createElement('i');
+    typed.textContent = value;
+    ghost.replaceChildren(typed, suggestion.slice(value.length));
   }
 
   function recall(step: number) {
     if (cursor === history.length) draft = input.value;
     cursor = Math.max(0, Math.min(history.length, cursor + step));
-    input.value = cursor === history.length ? draft : history[cursor] ?? '';
-    input.setSelectionRange(input.value.length, input.value.length);
+    setInput(cursor === history.length ? draft : history[cursor] ?? '');
   }
 
-  form.addEventListener('submit', event => {
+  function completeWord() {
+    const matches = complete(input.value, cwd);
+    if (!matches.length) return;
+    // Fill in as much as the options share, then list them.
+    let shared = matches[0]!;
+    for (const match of matches) while (!match.startsWith(shared)) shared = shared.slice(0, -1);
+    if (matches.length === 1) setInput(shared.endsWith('/') ? shared : `${shared} `);
+    else if (shared.length > input.value.length) setInput(shared);
+    else print(input.value, output => output.append(matches.map(match => match.slice(match.lastIndexOf(' ') + 1)).join('  ')));
+  }
+
+  $('#prompt').addEventListener('submit', event => {
     event.preventDefault();
     const raw = input.value;
-    input.value = '';
+    setInput('');
     run(raw);
   });
-
+  input.addEventListener('input', suggest);
+  input.addEventListener('focus', () => setOpen(true));
   input.addEventListener('keydown', event => {
-    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-      event.preventDefault();
-      recall(event.key === 'ArrowUp' ? -1 : 1);
-    } else if (event.key === 'Tab' && !event.shiftKey && input.value.trim()) {
-      const matches = complete(input.value);
-      if (!matches.length) return;
-      event.preventDefault();
-      if (matches.length === 1) input.value = `${matches[0]} `;
-      else print(input.value, matches.join('  '));
-    } else if (event.key === 'Escape') {
-      input.value = '';
-      input.blur();
-    } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'l') {
-      event.preventDefault();
-      clear();
-    }
+    const control = event.ctrlKey || event.metaKey;
+    const atEnd = input.selectionStart === input.value.length;
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { event.preventDefault(); recall(event.key === 'ArrowUp' ? -1 : 1); }
+    else if (event.key === 'ArrowRight' && suggestion && atEnd) { event.preventDefault(); setInput(suggestion); }
+    else if (event.key === 'Tab' && !event.shiftKey && input.value.trim()) { event.preventDefault(); completeWord(); }
+    else if (event.key === 'Escape') { setInput(''); input.blur(); }
+    else if (control && event.key.toLowerCase() === 'l') { event.preventDefault(); clear(); }
+    else if (event.ctrlKey && event.key.toLowerCase() === 'c' && input.selectionStart === input.selectionEnd) { print(`${input.value}^C`); setInput(''); }
   });
+  toggle.addEventListener('click', () => setOpen(!shell.classList.contains('open')));
 
-  return {
-    run,
-    clear,
-    focus() { input.focus({ preventScroll: true }); },
-    setRoute(route: Route) { setText(path, route === 'profile' ? '~' : `~/${route}`); },
-  };
+  return { run, focus() { input.focus({ preventScroll: true }); }, commands: commandList };
 }

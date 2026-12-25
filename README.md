@@ -1,62 +1,47 @@
+# nodepec
 
-# nodepec / session://bio
+My personal site: [l33t.ing](https://www.l33t.ing/). A black cat drawn in ciphertext, a few projects, and a small shell that actually works.
 
-A personal terminal portfolio for learning, building, and exploring
+## Run it
 
-## Run locally
-
-Requires Node.js 22.12+ (Node 24 LTS recommended).
+Node.js 22.12 or newer.
 
 ```sh
 npm ci
-npm run dev
+npm run dev      # local server with live reload
+npm test
+npm run build    # type-check, then bundle into dist/
+npm start        # serve dist/ on port 3000 with the production headers
 ```
 
-Vite prints the local development URL and reloads changes automatically. The production service worker is deliberately disabled in development.
+## Change the content
 
-```sh
-npm test         # command parsing, navigation, safety, and offline lifecycle
-npm run build    # strict TypeScript check + production bundle
-npm start        # serve dist/ on port 3000
-```
+Everything the site says is in [`src/content.ts`](src/content.ts): the intro, projects, skills and links. The build renders it into the HTML, and the shell serves the same data as files, so one edit updates both.
 
-`PORT` changes the production port. Set `NODE_ENV=production` behind HTTPS to enable HSTS and HTTPS upgrade policy. `npm run preview` is also available for checking the build.
+## What is in it
 
-## Features
+- **Three pages:** home, projects, about. They work without JavaScript, and links to the older pages (`#skills`, `#links` and so on) still land in the right place.
+- **The cat:** one WebGL 2 shader, no libraries. It watches the pointer, blinks, and the cursor decrypts the text it passes over. It draws only while visible. Without WebGL 2 the ASCII cat takes over.
+- **The shell:** a read-only filesystem, pipes, `*` patterns, Tab completion, inline suggestions and history. `help` lists everything. Decoding tools include `base64`, `xxd`, `rot13`, `xor`, `rev` and `sha256sum`. Input is parsed as text and never evaluated.
+- **Four flags** hidden around the site. Start with `ls -a`. Only SHA-256 digests are in this repository, in [`src/flags.ts`](src/flags.ts).
+- **Keys:** `/` focuses the shell, `Ctrl K` opens the command palette, arrow keys move between tabs.
+- **Motion:** starts from the visitor's reduced-motion setting. The effects button overrides it and is remembered.
+- **Offline:** a small service worker caches the built files and asks before updating.
 
-- Profile, about, skills, project, writeups directory, and external links. No invented project metrics or challenge writeups.
-- Native accessible tabs with arrow/Home/End navigation, shareable hash links, browser back/forward, and a readable no-JavaScript fallback.
-- Ctrl/Cmd K command palette with search and keyboard selection.
-- Browser shell: `help`, `whoami`, `ls`, `cd`, `cat`, `open`, `pwd`, `neofetch`, `date`, `uptime`, `history`, `echo`, `theme`, `effects`, `matrix`, `clear`, `reboot`, and `exit`. Page names also work as commands. No commands execute on the visitor's device.
-- Up/down command history, Tab completion, Ctrl/Cmd L clear, and literal text output (no HTML evaluation).
-- Black and blue design with blue, cobalt, and ice accents; preferences stored locally. Ambient effects (cursor blink, page transitions, boot stagger, status pulse, hover nudges) respect reduced motion and the `effects` toggle, but explicitly running `matrix` always plays it, in the current theme's colour. Matrix stops on any key, dismissal, or when the page is hidden.
-- The original-style boot screen opens on arrival with the ASCII cat, network state, live visitor IP, detected OS/browser, and uptime. Press Enter or tap anywhere to continue. Boot replay remains available.
-- The terminal fills the dynamic viewport. From 960px wide the shell docks as a full-height side panel (IDE-style split); narrower screens keep it below the content. Page sections adapt to the content area's width with container queries, short windows get a tighter vertical rhythm, and anything that still doesn't fit scrolls inside the workspace, so text is never scaled down and browser zoom keeps working.
-- A fluid type scale keeps body text at 13px or larger and meta text at 10.5px or larger. Boot, theme, and effects live in a clickable status bar. Press `/` to jump to the shell.
-- Visitor IP comes from the same-origin `/api/session` Vercel function (also supported by the local server and Vite). It uses Vercel's forwarded client address in production and the socket locally. Responses are private/no-store, and no external IP provider is contacted. Offline/missing API shows `unavailable` and never blocks entry.
-- Versioned native service worker precaches the actual built files. Updates show a reload prompt. Cache cleanup is limited to this site's own caches; third-party/API requests are excluded. Offline support needs HTTPS or localhost and a completed first online visit.
+## Hosting
 
-## Implementation
+Vercel, using the Vite preset. [`vercel.json`](vercel.json) sets the Content Security Policy, the other security headers, and long-lived caching for hashed assets. `api/session.js` returns the visitor's own IP address for the boot screen. The site does not store it or send it anywhere else.
 
-TypeScript 7, Vite 8, native ES modules, CSS cascade layers, CSS Grid, native dialogs, and the Canvas and Service Worker APIs. Express 5, Helmet, and compression serve the production bundle with a Content Security Policy and immutable hashed-asset caching. Dependencies are pinned and locked. No UI framework or external font/image requests are needed.
+On a plain static host everything else still works and the boot screen shows the IP as unavailable.
 
-- `index.html`: semantic content and six panels.
-- `src/style.css`: design tokens, cascade layers, app-shell layout, container-query page components, and themes.
-- `src/main.ts`: wires the modules together; preferences, palette items, and global keys.
-- `src/router.ts`: hash routing and the accessible tab pattern.
-- `src/shell.ts`: prompt, history, completion, and literal output.
-- `src/palette.ts`: command palette (rows built once; filtering only toggles visibility).
-- `src/boot.ts`: arrival screen and its live session lookups.
-- `src/status.ts`: status bar clock, uptime, and connection state (paused while hidden).
-- `src/offline.ts`: service worker registration and update prompt.
-- `src/dom.ts`: shared element lookup, toast, and storage helpers.
-- `src/commands.ts`: typed command parser, completion, and dispatch.
-- `src/effects.ts`: optional canvas effect and lifecycle cleanup.
-- `src/client.ts`: browser/OS detection and same-origin session lookup.
-- `api/session.js`: visitor-only IP endpoint, deployed automatically by Vercel.
-- `scripts/service-worker.mjs`: dependency-free offline worker generator, connected through `vite.config.ts`.
-- `public/`: original favicon, new vector icon, and web app manifest.
+## Layout
 
-On Vercel, use the Vite preset, build with `npm run build`, and serve `dist/`. The root `api/session.js` function provides live IP details automatically. For a purely static host, upload `dist/` at the domain root with HTTPS; the site works but IP is unavailable without an equivalent `/api/session` endpoint. Serve HTML, `sw.js`, and the manifest with revalidation; hashed `/assets/` files can be cached immutably. Navigation uses hash fragments, so no server rewrite is needed. External GitHub/CTFtime links require an internet connection.
+| Path | Purpose |
+|---|---|
+| `src/content.ts`, `src/render.ts` | the words, and the HTML built from them |
+| `src/commands.ts`, `src/files.ts`, `src/bytes.ts`, `src/flags.ts` | shell engine, no DOM |
+| `src/shell.ts`, `src/palette.ts`, `src/router.ts`, `src/boot.ts` | interface |
+| `src/cat.ts`, `src/cat.frag`, `src/effects.ts` | the cat, and the Matrix rain |
+| `src/offline.ts`, `scripts/service-worker.mjs` | offline support |
 
-Author: [@nodepec](https://github.com/nodepec)
+Typeface: [Martian Mono](https://github.com/evilmartians/mono), SIL Open Font License, self-hosted.

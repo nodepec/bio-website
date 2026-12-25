@@ -2,9 +2,10 @@ import { $ } from './dom.ts';
 
 export interface PaletteItem { title: string; detail: string; keywords?: string; select: () => void }
 
-/** Every whitespace-separated term must appear in the (lower-case) haystack. */
+/** Every term must start a word in the (lower-case) haystack, so "th" finds "theme" but not "python". */
 export function matches(haystack: string, query: string): boolean {
-  return query.trim().toLowerCase().split(/\s+/).every(term => haystack.includes(term));
+  const words = ` ${haystack.replace(/[^\p{L}\d+]+/gu, ' ')}`;
+  return query.trim().toLowerCase().split(/\s+/).every(term => words.includes(` ${term}`));
 }
 
 /**
@@ -88,13 +89,16 @@ export function createPalette(dialog: HTMLDialogElement, items: readonly Palette
     } else if (event.key === 'Enter') {
       event.preventDefault();
       choose();
+    } else if (event.key === 'Escape') {
+      // A search field would spend the first Escape on clearing itself.
+      event.preventDefault();
+      close();
     }
   });
   list.addEventListener('click', event => { const at = rowPosition(event.target); if (at >= 0) choose(at); });
   list.addEventListener('pointermove', event => { const at = rowPosition(event.target); if (at >= 0 && at !== position) highlight(at, false); });
   // The panel fills the dialog, so a click that lands on the dialog itself came from the backdrop.
   dialog.addEventListener('click', event => { if (event.target === dialog) close(); });
-  $('#palette-close', dialog).addEventListener('click', close);
 
   return {
     open,
