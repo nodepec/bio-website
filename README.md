@@ -21,7 +21,7 @@ Everything the site says is in [`src/content.ts`](src/content.ts): the intro, pr
 ## What is in it
 
 - **Three pages:** home, projects, about. They work without JavaScript, and links to the older pages (`#skills`, `#links` and so on) still land in the right place.
-- **[The Challenges](challenges/):** a second page at `/challenges/`, with its own case files, notebook and cipher tools. It started as [its own repository](https://github.com/nodepec/The-Challenges). Notes and progress save in the visitor's browser and are never sent anywhere. The stories are in [`challenges/data.js`](challenges/data.js); a test compares every clue, ciphertext and hint with the originals.
+- **[The Challenges](challenges/):** a second page at `/challenges/`, with its own case files, notebook and cipher tools. Notes and progress save in the visitor's browser and are never sent anywhere. The stories are in [`challenges/data.js`](challenges/data.js); a test compares every clue, ciphertext and hint with the originals.
 - **The cat:** one WebGL 2 shader, no libraries. It watches the pointer, blinks, and the cursor decrypts the text it passes over. It draws only while visible. Without WebGL 2 the ASCII cat takes over.
 - **The shell:** a read-only filesystem, pipes, `*` patterns, Tab completion, inline suggestions and history. `help` lists everything. Decoding tools include `base64`, `xxd`, `rot13`, `xor`, `rev` and `sha256sum`. Input is parsed as text and never evaluated.
 - **Four flags** hidden around the site. Start with `ls -a`. Only SHA-256 digests are in this repository, in [`src/flags.ts`](src/flags.ts).
