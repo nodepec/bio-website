@@ -1,53 +1,104 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execute, complete, tokenize, resolveRoute, formatUptime } from '../src/commands.ts';
+import { decode } from '../src/bytes.ts';
+import { commandList, complete, execute, formatUptime, parse } from '../src/commands.ts';
+import { HOME } from '../src/files.ts';
+import { routeFromHash } from '../src/router.ts';
 
-const context = { route: 'skills', theme: 'blue', effects: true, startedAt: 0, now: 3661000, history: ['whoami', 'ls'] };
+const context = (extra = {}) => ({ cwd: HOME, theme: 'blue', effects: true, startedAt: 0, now: 3_661_000, history: ['whoami', 'ls'], solved: new Set(), get: async path => `fetched ${path}`, ...extra });
+const run = async (line, extra) => {
+  const result = await execute(line, context(extra));
+  return { ...result, text: decode(result.bytes).replace(/\n$/, '') };
+};
 
-test('quoted and escaped arguments preserve literal text without evaluation', () => {
-  assert.deepEqual(tokenize('echo "hello world" \'a b\' c\\ d ""'), ['echo', 'hello world', 'a b', 'c d', '']);
+test('quotes, escapes and pipes split into literal arguments', () => {
+  assert.deepEqual(parse('echo "hello world" \'a b\' c\\ d ""'), [['echo', 'hello world', 'a b', 'c d', '']]);
+  assert.deepEqual(parse('cat a|rev | wc'), [['cat', 'a'], ['rev'], ['wc']]);
+  assert.deepEqual(parse('echo "a|b"'), [['echo', 'a|b']]);
+  assert.throws(() => parse('echo "open'), /unclosed quote/);
+  assert.throws(() => parse('ls | | wc'), /pipe/);
+});
+
+test('text that looks like code is only ever text', async () => {
   const payload = '<img src=x onerror=alert(1)>; $(whoami)';
-  assert.equal(execute(`echo '${payload}'`, context).text, payload);
-  assert.equal(execute('echo "unfinished', context).error, true);
+  assert.equal((await run(`echo '${payload}'`)).text, payload);
+  assert.match((await run('sudo rm -rf /')).error, /sudo: command not found/);
 });
 
-test('navigation supports original filenames, directories, and the home path', () => {
-  for (const [command, route] of [['cat profile.txt', 'profile'], ['cd projects/', 'projects'], ['open ~/skills.json', 'skills'], ['cd ~/', 'profile'], ['cd ..', 'profile'], ['cd .', 'skills']]) {
-    assert.deepEqual(execute(command, context).action, { type: 'navigate', route });
+test('files list, read and pipe like a shell', async () => {
+  assert.match((await run('ls')).text, /^about\.md\nlinks\.txt\nprojects\/\nskills\.json$/);
+  assert.match((await run('ls -a')).text, /\.secrets\//);
+  assert.match((await run('ls -la projects')).text, /-r--r--r--/);
+  assert.equal((await run('cat links.txt | grep -i ctf | wc')).text.startsWith('1 lines'), true);
+  assert.match((await run('cat projects/*.md | grep ParticleJS')).text, /# ParticleJS/);
+  assert.match((await run('cat about.md', { cwd: `${HOME}/projects` })).error, /no such file/);
+  assert.match((await run('cat ../about.md', { cwd: `${HOME}/projects` })).text, /# nodepec/);
+  assert.match((await run('cat projects')).error, /is a directory/);
+  assert.match((await run('cat')).error, /^usage: cat/);
+});
+
+test('paths cannot leave home or resolve through object prototypes', async () => {
+  for (const path of ['__proto__', 'constructor', 'toString', '../../etc/passwd', '/etc/passwd', 'about.md/']) {
+    assert.match((await run(`cat ${path}`)).error, /no such file/, path);
   }
-  assert.equal(execute('cat missing.md', context).error, true);
-  assert.equal(execute('cat', context).error, true);
-  assert.equal(execute('open profile extra', context).error, true);
+  for (const command of ['__proto__', 'constructor', 'toString']) assert.match((await run(command)).error, /command not found/);
+  assert.deepEqual((await run('cd ../../..')).actions[0], { type: 'cwd', path: HOME });
 });
 
-test('untrusted file names cannot resolve through object prototypes', () => {
-  for (const name of ['__proto__', 'constructor', 'toString', 'https://example.com', '../../etc/passwd']) {
-    assert.equal(resolveRoute(name), undefined);
-    assert.equal(execute(`cat ${name}`, context).error, true);
+test('folders and page names move the page, and old links still resolve', async () => {
+  assert.deepEqual((await run('cd projects')).actions, [{ type: 'cwd', path: `${HOME}/projects` }, { type: 'navigate', route: 'projects' }]);
+  assert.deepEqual((await run('about')).actions, [{ type: 'navigate', route: 'about' }]);
+  assert.deepEqual((await run('open projects')).actions, [{ type: 'navigate', route: 'projects' }]);
+  assert.equal((await run('open particlejs')).actions[0].href, 'https://nodepec.github.io/ParticleJS/');
+  assert.match((await run('open https://example.com')).error, /nothing to open/);
+  assert.deepEqual(['#profile', '#skills', '#links', '#writeups', '#about', '#nope'].map(routeFromHash), ['home', 'about', 'about', 'projects', 'about', undefined]);
+});
+
+test('decoding tools round-trip through pipes', async () => {
+  const message = 'Meow, 0x1F!';
+  for (const chain of ['base64 | base64 -d', 'xxd | xxd -r', 'xxd -p | xxd -r -p', 'rot13 | rot13', 'rot13 -n 3 | rot13 -n -3', 'xor key | xor key']) {
+    assert.equal((await run(`echo '${message}' | ${chain}`)).text, message, chain);
   }
+  assert.equal((await run('echo abc | rev')).text, 'cba');
+  assert.match((await run('echo hi | xxd')).text, /^00000000: 6869 0a\s+hi\.$/);
+  assert.match((await run('echo "not base64!" | base64 -d')).error, /base64: invalid input/);
+  assert.match((await run('echo xyz | xxd -r -p')).error, /invalid hex/);
 });
 
-test('preferences only accept supported values', () => {
-  assert.deepEqual(execute('theme ice', context).action, { type: 'theme', theme: 'ice' });
-  assert.deepEqual(execute('effects off', context).action, { type: 'effects', enabled: false });
-  for (const command of ['theme neon', 'theme ice extra', 'effects maybe', 'effects off extra']) assert.equal(execute(command, context).error, true);
-  assert.match(execute('theme', context).text, /blue/);
+test('curl only reaches this site', async () => {
+  assert.equal((await run('curl /robots.txt')).text, 'fetched /robots.txt');
+  for (const path of ['https://example.com', '//example.com', '/\\example.com', 'robots.txt']) assert.match((await run(`curl '${path}'`)).error, /only paths on this site/, path);
 });
 
-test('completion is contextual and keeps shell commands separate from system execution', () => {
+test('preferences only accept supported values', async () => {
+  assert.deepEqual((await run('theme ice')).actions, [{ type: 'theme', theme: 'ice' }]);
+  assert.deepEqual((await run('effects off')).actions, [{ type: 'effects', enabled: false }]);
+  for (const line of ['theme neon', 'theme ice extra', 'effects maybe', 'effects off extra']) assert.match((await run(line)).error, /^usage: /, line);
+});
+
+test('a failed stage stops the pipeline and its side effects', async () => {
+  const result = await run('theme ice | cat missing.txt');
+  assert.match(result.error, /no such file/);
+  assert.deepEqual(result.actions, []);
+});
+
+test('completion follows the command and the current folder', () => {
   assert.deepEqual(complete('who'), ['whoami']);
   assert.deepEqual(complete('theme c'), ['theme cobalt']);
-  assert.ok(complete('cat abo').includes('cat about.md'));
-  assert.deepEqual(complete('effects o'), ['effects on', 'effects off']);
-  assert.equal(execute('sudo rm -rf /', context).error, true);
-  assert.match(execute('ping', context).text, /No ping was sent/);
+  assert.deepEqual(complete('cat ab'), ['cat about.md']);
+  assert.deepEqual(complete('cat .s'), ['cat .secrets/']);
+  assert.deepEqual(complete('cat links.txt | he'), ['cat links.txt | head', 'cat links.txt | help']);
+  assert.deepEqual(complete('cat part', `${HOME}/projects`), ['cat particlejs.md']);
+  assert.deepEqual(complete('cat about.md/x'), []);
 });
 
-test('time, history, and empty input have defined output', () => {
-  assert.equal(formatUptime(3661000), '1h 1m 1s');
+test('every command is documented and small outputs are defined', async () => {
+  const help = (await run('help')).text;
+  for (const { name } of commandList) assert.match(help, new RegExp(`\\b${name}\\b`));
+  assert.equal(formatUptime(3_661_000), '1h 1m 1s');
   assert.equal(formatUptime(-1), '0m 0s');
-  assert.equal(execute('pwd', context).text, '/home/nodepec/skills');
-  assert.match(execute('history', context).text, /1  whoami\n\s*2  ls/);
-  assert.deepEqual(execute('   ', context), { text: '' });
-  assert.deepEqual(execute('clear', context).action, { type: 'clear' });
+  assert.equal((await run('pwd')).text, HOME);
+  assert.match((await run('history')).text, /1 {2}whoami\n\s*2 {2}ls/);
+  assert.deepEqual((await run('   ')).actions, []);
+  assert.deepEqual((await run('clear')).actions, [{ type: 'clear' }]);
 });

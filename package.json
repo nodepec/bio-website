@@ -1,6 +1,6 @@
 {
   "name": "nodepec-terminal",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,16 +9,13 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "build": "npm run check && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "start": "node server.js"
-  },
-  "dependencies": {
-    "compression": "1.8.2",
-    "express": "5.3.0",
-    "helmet": "8.3.0"
+    "start": "vite preview --port 3000"
   },
   "devDependencies": {
     "typescript": "7.0.2",
     "vite": "8.3.8"
   },
-  "engines": { "node": ">=22.12.0" }
+  "engines": {
+    "node": ">=22.12.0"
+  }
 }

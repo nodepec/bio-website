@@ -18,6 +18,14 @@ export const preferences = {
   set(key: string, value: string) {
     try { localStorage.setItem(`nodepec:${key}`, value); } catch { /* Session-only preference. */ }
   },
+  /** True from the second page load in the same tab onwards. */
+  visited(): boolean {
+    try {
+      const seen = sessionStorage.getItem('nodepec:visited') === '1';
+      sessionStorage.setItem('nodepec:visited', '1');
+      return seen;
+    } catch { return false; }
+  },
 };
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;

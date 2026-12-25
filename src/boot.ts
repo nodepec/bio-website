@@ -2,24 +2,20 @@ import { describeClient, detectClient, sessionIP } from './client.ts';
 import { $, setText } from './dom.ts';
 
 const STAGGER_MS = 110;
+const LEAVE_MS = 350;
 const IP_TIMEOUT_MS = 4500;
 
-interface BootOptions {
-  instant: () => boolean;
-  onOpen: () => void;
-  onClose: () => void;
-}
+interface BootOptions { animate: () => boolean; onOpen: () => void; onClose: () => void }
 
 /** The arrival screen. Each opening gets a generation so late lookups can't write into a newer one. */
-export function createBoot({ instant, onOpen, onClose }: BootOptions) {
+export function createBoot({ animate, onOpen, onClose }: BootOptions) {
   const screen = $('#boot');
-  const terminal = $('.terminal');
-  const rows = [...screen.querySelectorAll<HTMLElement>('.boot-row')];
+  const app = $('#app');
+  const rows = [...screen.querySelectorAll<HTMLElement>('.boot-rows div')];
   const ip = $('#boot-ip');
   const system = $('#boot-system');
-  const network = $('#boot-network');
-  const uptime = $('#boot-uptime');
   let generation = 0;
+  let open = false;
   let timers: ReturnType<typeof setTimeout>[] = [];
   let request: AbortController | undefined;
 
@@ -30,38 +26,43 @@ export function createBoot({ instant, onOpen, onClose }: BootOptions) {
     timers = [];
   }
 
-  function open() {
+  function show() {
+    if (open) return;
     onOpen();
-    if (!screen.hidden) return;
     cancel();
+    open = true;
     const current = generation;
     const controller = request = new AbortController();
+    const write = (node: Node, text: string) => { if (current === generation) setText(node, text); };
+    screen.classList.remove('leaving');
     screen.hidden = false;
-    terminal.classList.add('booting');
+    app.inert = true;
     screen.focus({ preventScroll: true });
-    setText(system, describeClient(navigator.userAgent));
 
-    const skip = instant();
+    const stagger = animate();
     rows.forEach((row, index) => {
-      row.classList.toggle('ready', skip);
-      if (!skip) timers.push(setTimeout(() => row.classList.add('ready'), index * STAGGER_MS));
+      row.classList.toggle('ready', !stagger);
+      if (stagger) timers.push(setTimeout(() => row.classList.add('ready'), index * STAGGER_MS));
     });
 
-    void detectClient().then(value => { if (current === generation) setText(system, value); });
-    if (!navigator.onLine) { setText(ip, 'unavailable (offline)'); return; }
-    setText(ip, 'resolving…');
-    const timeout = setTimeout(() => controller.abort(), IP_TIMEOUT_MS);
-    sessionIP(controller.signal)
-      .catch(() => 'unavailable')
-      .then(value => { if (current === generation) setText(ip, value); })
-      .finally(() => clearTimeout(timeout));
+    setText(system, describeClient(navigator.userAgent));
+    void detectClient().then(value => write(system, value));
+    setText($('#boot-network'), navigator.onLine ? 'interface up' : 'offline');
+    if (!navigator.onLine) { setText(ip, 'unavailable'); return; }
+    setText(ip, 'resolving');
+    timers.push(setTimeout(() => controller.abort(), IP_TIMEOUT_MS));
+    void sessionIP(controller.signal).catch(() => 'unavailable').then(value => write(ip, value));
   }
 
   function close() {
-    if (screen.hidden) return;
+    if (!open) return;
     cancel();
-    screen.hidden = true;
-    terminal.classList.remove('booting');
+    open = false;
+    app.inert = false;
+    if (animate()) {
+      screen.classList.add('leaving');
+      timers.push(setTimeout(() => { screen.hidden = true; }, LEAVE_MS));
+    } else screen.hidden = true;
     onClose();
   }
 
@@ -71,15 +72,5 @@ export function createBoot({ instant, onOpen, onClose }: BootOptions) {
     if (event.key === 'Enter' || event.key === 'Escape') { event.preventDefault(); close(); }
   });
 
-  return {
-    open,
-    close,
-    get isOpen() { return !screen.hidden; },
-    /** Live rows, only touched while the screen is visible. */
-    tick(elapsed: string, online: boolean) {
-      if (screen.hidden) return;
-      setText(uptime, elapsed);
-      setText(network, online ? 'interface up' : 'offline');
-    },
-  };
+  return { show, close, get isOpen() { return open; } };
 }

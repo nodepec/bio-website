@@ -1,10 +1,10 @@
 {
   "id": "/",
-  "name": "nodepec — session://bio",
+  "name": "nodepec",
   "short_name": "nodepec",
-  "description": "nodepec. Web, CTFs and security. Perth, Australia.",
-  "theme_color": "#030507",
-  "background_color": "#030507",
+  "description": "nodepec makes things for the web and plays CTFs. Perth, Australia.",
+  "theme_color": "#04060b",
+  "background_color": "#04060b",
   "display": "standalone",
   "start_url": "/",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]

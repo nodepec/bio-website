@@ -1,131 +1,145 @@
-import { commandDescriptions, isTheme, routes, themes, type Action, type Theme } from './commands.ts';
-import { $, preferences, toast } from './dom.ts';
 import { createBoot } from './boot.ts';
+import { createCat } from './cat.ts';
+import { isTheme, themes, type Action, type Theme } from './commands.ts';
+import { featured, links, projects, site } from './content.ts';
+import { $, preferences, setText, toast } from './dom.ts';
 import { createMatrix } from './effects.ts';
+import { puzzles } from './flags.ts';
 import { registerOffline } from './offline.ts';
 import { createPalette, type PaletteItem } from './palette.ts';
-import { createRouter } from './router.ts';
+import { createRouter, routeFromHash } from './router.ts';
 import { createShell } from './shell.ts';
-import { startStatus } from './status.ts';
 
 const root = document.documentElement;
 const startedAt = Date.now();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const themeLabel = $('#theme-label');
-const motionLabel = $('#motion-label');
-const motionTrigger = $('#motion-trigger');
+const keyboardFirst = matchMedia('(min-width: 900px) and (pointer: fine)');
+const motionToggle = $('#motion-toggle');
 let theme: Theme = 'blue';
-let effects = true;
+// The system setting decides until the visitor does; an explicit choice wins either way.
+let effects = !reducedMotion.matches;
 
-function setTheme(value: Theme, persist = true) {
+const animate = () => effects;
+const token = (name: string) => getComputedStyle(root).getPropertyValue(name).trim();
+
+const solved = new Set((preferences.get('flags') ?? '').split(',').filter(Boolean).map(Number).filter(index => index in puzzles));
+const showFlagCount = () => setText($('#flag-count'), `${solved.size}/${puzzles.length} flags`);
+
+const cat = createCat($<HTMLCanvasElement>('#cat'), { animate, colors: () => ({ ground: token('--ground'), accent: token('--accent') }) });
+const matrix = createMatrix($<HTMLCanvasElement>('#matrix-canvas'), undefined, () => ({ trail: token('--accent'), head: '#ffffff' }));
+
+function setTheme(value: Theme) {
   theme = value;
   root.dataset.theme = value;
-  themeLabel.textContent = value;
-  if (persist) preferences.set('theme', value);
+  preferences.set('theme', value);
+  cat.recolor();
 }
 
 function setEffects(value: boolean, persist = true) {
   effects = value;
   root.dataset.motion = value ? 'on' : 'off';
-  motionLabel.textContent = value ? 'on' : 'off';
-  motionTrigger.setAttribute('aria-pressed', String(value));
+  setText($('#motion-label'), value ? 'on' : 'off');
+  motionToggle.setAttribute('aria-pressed', String(value));
   if (persist) preferences.set('effects', String(value));
+  cat.sync();
 }
 
-// The rain follows the current theme's accent.
-const matrix = createMatrix($<HTMLCanvasElement>('#matrix-canvas'), undefined, () => ({
-  trail: getComputedStyle(root).getPropertyValue('--accent').trim() || '#378dff',
-  head: '#dcecff',
-}));
-
 const router = createRouter(route => {
-  shell.setRoute(route);
-  document.title = `nodepec — ${route} / session://bio`;
-});
+  document.title = route === 'home' ? site.title : `${route} / ${site.title}`;
+  cat.show(route === 'home');
+}, animate);
 
-const shell = createShell(() => ({ route: router.current, theme, effects, startedAt }), handleAction);
+const visit = (href: string) => { window.open(href, '_blank', 'noopener,noreferrer'); };
 
-function handleAction(action: Action) {
+/** The shell's curl: this site only, text only. */
+async function get(path: string): Promise<string> {
+  const response = await fetch(path, { credentials: 'omit', redirect: 'error' }).catch(() => { throw new Error('could not reach the server'); });
+  if (!response.ok) throw new Error(`${response.status} ${path}`);
+  return (await response.text()).slice(0, 20_000);
+}
+
+function handle(action: Action) {
   switch (action.type) {
     case 'navigate': router.navigate(action.route); break;
     case 'theme': setTheme(action.theme); break;
     case 'effects': setEffects(action.enabled); break;
-    case 'boot': boot.open(); break;
-    case 'clear': shell.clear(); break;
-    case 'matrix': if (!matrix.start()) toast('Canvas is unavailable in this browser.'); break;
+    case 'visit': visit(action.href); break;
+    case 'boot': boot.show(); break;
+    case 'pet': cat.pet(); break;
+    case 'matrix': if (!matrix.start()) toast('Canvas is not available in this browser.'); break;
+    case 'solve':
+      solved.add(action.index);
+      preferences.set('flags', [...solved].join());
+      showFlagCount();
+      cat.celebrate();
+      break;
   }
 }
 
+const shell = createShell(() => ({ theme, effects, startedAt, solved, get }), handle);
+
 const boot = createBoot({
-  instant: () => !effects || reducedMotion.matches,
-  onOpen() { matrix.stop(); palette.close(); },
-  onClose() { shell.focus(); },
+  animate,
+  onOpen() { matrix.stop(); palette.close(); cat.sleep(); },
+  onClose() { cat.wake(); if (keyboardFirst.matches) shell.focus(); },
 });
 
-const overlaysClosed = () => !boot.isOpen && !matrix.running;
-const paletteHidden = new Set(['cd', 'cat', 'open', 'echo']);
+const needsArguments = new Set(['cd', 'cat', 'grep', 'head', 'tail', 'wc', 'base64', 'xxd', 'rot13', 'xor', 'rev', 'sha256sum', 'open', 'curl', 'submit', 'hint', 'echo', 'theme', 'effects']);
 const paletteItems: PaletteItem[] = [
-  ...routes.map(name => ({ title: `Open ${name}`, detail: 'page', select: () => router.navigate(name, { focus: 'page' }) })),
-  ...Object.entries(commandDescriptions)
-    .filter(([name]) => !paletteHidden.has(name))
-    .map(([name, detail]) => ({ title: name, detail, select: () => { shell.run(name); if (overlaysClosed()) shell.focus(); } })),
-  ...themes.map(value => ({ title: `Theme: ${value}`, detail: 'appearance', keywords: 'colour color', select: () => setTheme(value) })),
-  { title: 'Toggle effects', detail: 'accessibility', keywords: 'motion animation', select: () => setEffects(!effects) },
+  { title: 'Home', detail: 'page', select: () => router.navigate('home') },
+  { title: 'Projects', detail: 'page', keywords: 'work writeups', select: () => router.navigate('projects') },
+  { title: 'About', detail: 'page', keywords: 'skills links contact', select: () => router.navigate('about') },
+  ...[featured, ...projects].map(item => ({ title: item.name, detail: item.links[0]!.label.toLowerCase(), keywords: 'project', select: () => visit(item.links[0]!.href) })),
+  ...links.map(link => ({ title: link.label, detail: link.detail, keywords: 'link', select: () => visit(link.href) })),
+  ...themes.map(name => ({ title: `Theme: ${name}`, detail: 'colours', keywords: 'color', select: () => setTheme(name) })),
+  { title: 'Toggle effects', detail: 'motion', keywords: 'animation accessibility', select: () => setEffects(!effects) },
+  ...shell.commands.filter(({ name }) => !needsArguments.has(name)).map(({ name, about }) => ({ title: name, detail: about, keywords: 'command', select: () => shell.run(name) })),
 ];
-const palette = createPalette($<HTMLDialogElement>('#palette'), paletteItems, overlaysClosed);
+const palette = createPalette($<HTMLDialogElement>('#palette'), paletteItems, () => !boot.isOpen && !matrix.running);
 
-// Buttons that run a shell command, e.g. "help".
+// Anything carrying a command runs it: starters, folder listings, the flag counter.
 document.addEventListener('click', event => {
   const command = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-command]')?.dataset.command : undefined;
-  if (command) { shell.run(command); shell.focus(); }
+  if (command) { shell.run(command); if (keyboardFirst.matches) shell.focus(); }
 });
-
-$('#palette-trigger').addEventListener('click', () => palette.open());
-$('#clear-console').addEventListener('click', () => { shell.clear(); shell.focus(); });
-$('#boot-trigger').addEventListener('click', () => boot.open());
-$('#theme-trigger').addEventListener('click', () => {
-  setTheme(themes[(themes.indexOf(theme) + 1) % themes.length]!);
-  toast(`Theme: ${theme}`);
-});
-motionTrigger.addEventListener('click', () => {
-  setEffects(!effects);
-  toast(`Effects ${effects ? 'on' : 'off'}`);
-});
+$('#palette-open').addEventListener('click', () => palette.open());
+motionToggle.addEventListener('click', () => setEffects(!effects));
+reducedMotion.addEventListener('change', () => { if (!preferences.get('effects')) setEffects(!reducedMotion.matches, false); });
 $('#copy-handle').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText('@nodepec'); toast('Copied @nodepec'); }
-  catch { toast('Copy this handle: @nodepec'); }
+  try { await navigator.clipboard.writeText(site.handle); toast(`Copied ${site.handle}`); }
+  catch { toast(`Copy this handle: ${site.handle}`); }
 });
 
-// Global keys: palette toggle, "/" to focus the shell, and the original secret.
-// The key that opens the secret never closes it.
+// Global keys: palette, "/" for the shell, and the original secret.
 const konami = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
 let konamiIndex = 0;
 document.addEventListener('keydown', event => {
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-    event.preventDefault();
-    palette.toggle();
-    return;
-  }
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); palette.toggle(); return; }
   if (palette.isOpen || boot.isOpen || event.target instanceof HTMLInputElement) return;
-  if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey) {
-    event.preventDefault();
-    shell.focus();
-    return;
-  }
+  if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey) { event.preventDefault(); shell.focus(); return; }
   konamiIndex = event.key === konami[konamiIndex] ? konamiIndex + 1 : event.key === konami[0] ? 1 : 0;
-  if (konamiIndex === konami.length) {
-    konamiIndex = 0;
-    toast('ACCESS GRANTED · you found the easter egg. gg');
-  }
+  if (konamiIndex === konami.length) { konamiIndex = 0; toast('ACCESS GRANTED. You found the easter egg. gg'); cat.celebrate(); }
 });
+window.addEventListener('offline', () => toast('You are offline. The site still works.'));
 
-if (/Mac|iPhone|iPad/.test(navigator.userAgent)) $('#palette-trigger kbd').textContent = '⌘ K';
+const clock = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Perth', hour: '2-digit', minute: '2-digit', hour12: false });
+const tellTime = () => setText($('#perth-time'), clock.format());
+tellTime();
+setInterval(tellTime, 5000);
 
+if (/Mac|iPhone|iPad/.test(navigator.userAgent)) $('#palette-open kbd').textContent = '⌘ k';
 const savedTheme = preferences.get('theme');
-setTheme(savedTheme && isTheme(savedTheme) ? savedTheme : 'blue', false);
-setEffects(preferences.get('effects') !== 'false', false);
-root.classList.add('js');
+if (savedTheme && isTheme(savedTheme)) setTheme(savedTheme);
+const savedEffects = preferences.get('effects');
+setEffects(savedEffects ? savedEffects === 'true' : effects, false);
+showFlagCount();
 router.start();
-startStatus(startedAt, boot.tick);
-boot.open();
+// Something to look at in the shell before the first command.
+shell.run('neofetch', { quiet: true });
+document.body.classList.remove('starting');
+
+// The boot screen greets each new visit. Links straight to a page skip it.
+const deepLink = routeFromHash(location.hash);
+if ((!deepLink || deepLink === 'home') && !preferences.visited()) boot.show();
+else cat.wake();
 registerOffline();

@@ -16,7 +16,7 @@ export function registerOffline() {
       installing?.addEventListener('statechange', () => {
         if (installing.state !== 'installed') return;
         if (navigator.serviceWorker.controller) notice.hidden = false;
-        else toast('cached for offline use.');
+        else toast('Saved for offline use.');
       });
     });
   }).catch((error: unknown) => { console.warn('Offline mode could not be registered.', error); });
