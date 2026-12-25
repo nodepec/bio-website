@@ -3,8 +3,9 @@ import { cat, featured, links, profile, projects, site, skills, type Link } from
 /** Build-time HTML for the pages, so the site is complete without JavaScript. */
 export const escape = (value: string) => value.replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
 
-const external = ({ label, href }: Link, className: string, context = '') =>
-  `<a class="${className}" href="${escape(href)}" target="_blank" rel="noopener noreferrer">${escape(label)}${context ? `<span class="sr-only">: ${escape(context)}</span>` : ''}</a>`;
+/** Pages of this site open in place, everything else in a new tab. */
+const anchor = ({ label, href }: Link, className: string, context = '') =>
+  `<a class="${className}" href="${escape(href)}"${href.startsWith('/') ? '' : ' target="_blank" rel="noopener noreferrer"'}>${escape(label)}${context ? `<span class="sr-only">: ${escape(context)}</span>` : ''}</a>`;
 
 const home = () => `
   <div class="hero">
@@ -12,8 +13,8 @@ const home = () => `
     <p class="tagline">${escape(profile.tagline)}</p>
     <p class="lead">${escape(profile.intro)}</p>
     <div class="actions">
-      ${external({ ...featured.links[0]!, label: `Play ${featured.name}` }, 'button')}
-      ${links.map(link => external(link, 'text-link')).join('')}
+      ${anchor({ ...featured.links[0]!, label: `Play ${featured.name}` }, 'button')}
+      ${links.map(link => anchor(link, 'text-link')).join('')}
     </div>
   </div>`;
 
@@ -23,7 +24,7 @@ const work = () => `
     <div class="feature-copy">
       <h3>${escape(featured.name)}</h3>
       <p>${escape(featured.summary)}</p>
-      <div class="actions">${external(featured.links[0]!, 'button invert')}${external(featured.links[1]!, 'text-link', featured.name)}</div>
+      <div class="actions">${anchor(featured.links[0]!, 'button invert')}${anchor(featured.links[1]!, 'text-link', featured.name)}</div>
     </div>
     <dl class="cases">
       ${featured.cases.map(item => `<div>
@@ -37,7 +38,7 @@ const work = () => `
       <h3>${escape(item.name)}</h3>
       <p>${escape(item.summary)}</p>
       <span class="made">${escape(item.made)}</span>
-      <span class="project-links">${item.links.map(link => external(link, 'text-link', item.name)).join('')}</span>
+      <span class="project-links">${item.links.map(link => anchor(link, 'text-link', item.name)).join('')}</span>
     </li>`).join('')}
   </ul>`;
 

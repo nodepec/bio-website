@@ -49,7 +49,7 @@ const router = createRouter(route => {
   cat.show(route === 'home');
 }, animate);
 
-const visit = (href: string) => { window.open(href, '_blank', 'noopener,noreferrer'); };
+const visit = (href: string) => { if (href.startsWith('/')) location.assign(href); else window.open(href, '_blank', 'noopener,noreferrer'); };
 
 /** The shell's curl: this site only, text only. */
 async function get(path: string): Promise<string> {

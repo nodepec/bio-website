@@ -31,7 +31,7 @@ export const profile = {
   method: ['small hypotheses', 'quick tests', 'record', 'refine'],
 };
 
-/** The large feature on the projects page. `cases` counts the records in each story. */
+/** The large feature on the projects page. It lives in /challenges, and a test keeps `cases` in step with it. */
 export const featured = {
   slug: 'the-challenges',
   name: 'The Challenges',
@@ -43,8 +43,8 @@ export const featured = {
     { name: 'The Handler', records: 3, note: 'preview' },
   ],
   links: [
-    { label: 'Play the challenges', href: 'https://nodepec.github.io/The-Challenges/' },
-    { label: 'Source', href: 'https://github.com/nodepec/The-Challenges' },
+    { label: 'Play the challenges', href: '/challenges/' },
+    { label: 'Source', href: 'https://github.com/nodepec/bio-website/tree/main/challenges' },
   ],
 };
 

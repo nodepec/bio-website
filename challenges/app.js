@@ -1,0 +1,311 @@
+import { createCat } from '../src/cat.ts';
+import { $, preferences, setText, toast } from '../src/dom.ts';
+import { cases } from './data.js';
+import { decode, methods } from './lib/ciphers.js';
+import { STORAGE_KEY, emptyState, normaliseState, parseRoute, keyFor, notebookMarkdown, recordInfo, navigationTitle } from './lib/workspace.js';
+
+const root = document.documentElement;
+const workspace = $('#workspace');
+const workbench = $('#workbench');
+const notebook = $('#notebook');
+const compact = matchMedia('(max-width: 899px)');
+
+const escape = value => String(value).replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
+const linkTo = (file, record) => `#/case/${file.id}/${record.id}`;
+const isReviewed = (file, record) => state.reviewed.includes(keyFor(file.id, record.id));
+const countReviewed = file => file.chapters.filter(record => isReviewed(file, record)).length;
+
+let state = emptyState();
+let canSave = true;
+let active = null;
+let saveTimer;
+function load() {
+  try { state = normaliseState(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')); } catch { canSave = false; }
+}
+load();
+const activeKey = () => active && keyFor(active.file.id, active.chapter.id);
+
+function save() {
+  clearTimeout(saveTimer);
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); canSave = true; } catch { canSave = false; }
+  setText($('#note-status'), canSave ? 'saved in this browser' : 'can’t save here, export to keep');
+}
+
+/* Colours and motion are the site's own settings, shared with the home page. */
+root.dataset.theme = preferences.get('theme') ?? 'blue';
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let effects = !reducedMotion.matches;
+// One in the top bar, and one at the foot of the case list for phones, where the bar has no room.
+const effectsButtons = document.querySelectorAll('.effects');
+const token = name => getComputedStyle(root).getPropertyValue(name).trim();
+const cat = createCat($('#cat'), {
+  animate: () => effects,
+  colors: () => ({ ground: token('--ground'), accent: token('--accent') }),
+  message: `${cases.map(file => `${file.title}. ${file.subtitle}`).join('  //  ').toLowerCase()}  //  `,
+});
+
+function setEffects(value) {
+  effects = value;
+  root.dataset.motion = value ? 'on' : 'off';
+  for (const button of effectsButtons) {
+    setText(button.querySelector('span'), value ? 'on' : 'off');
+    button.setAttribute('aria-pressed', String(value));
+  }
+  cat.sync();
+}
+for (const button of effectsButtons) button.addEventListener('click', () => { setEffects(!effects); preferences.set('effects', String(effects)); });
+reducedMotion.addEventListener('change', () => { if (!preferences.get('effects')) setEffects(!reducedMotion.matches); });
+
+async function copy(text, message) {
+  try { await navigator.clipboard.writeText(text); toast(message); }
+  catch { toast('The clipboard is blocked. Select the text and copy it.'); }
+}
+
+/* Case list */
+function renderOverview() {
+  const last = state.last && parseRoute(`#/case/${state.last}`);
+  const lead = last ? last.file : cases[0];
+  $('#start').href = last ? linkTo(last.file, last.chapter) : linkTo(cases[0], cases[0].chapters[0]);
+  $('#start').textContent = last ? `Continue: ${last.chapter.title}` : 'Open the first case';
+  $('#cases').innerHTML = cases.map(file => `
+    <section class="case${file === lead ? ' lead-case' : ''}">
+      <div>
+        <h2><a href="${linkTo(file, file.chapters[0])}">${escape(file.title)}</a>${file.status === 'preview' ? ' <small>preview</small>' : ''}</h2>
+        <p>${escape(file.subtitle)}</p>
+      </div>
+      <div class="progress">
+        <div class="bars" aria-hidden="true">${file.chapters.map(record => `<a tabindex="-1" href="${linkTo(file, record)}" title="${escape(navigationTitle(record))}"${isReviewed(file, record) ? ' class="done"' : ''}></a>`).join('')}</div>
+        <p>${countReviewed(file)} of ${file.chapters.length} reviewed</p>
+      </div>
+    </section>`).join('');
+}
+
+/* Record reader */
+function renderContents() {
+  const { file, chapter } = active;
+  $('#contents').innerHTML = `<h2>${escape(file.title)}</h2><ol>${file.chapters.map(record => {
+    const info = recordInfo(record);
+    return `<li><a href="${linkTo(file, record)}"${record === chapter ? ' aria-current="page"' : ''}><span class="marker" aria-hidden="true">${info.number ?? '·'}</span><span>${info.number ? `<span class="sr-only">${info.label}: </span>` : ''}${escape(record.title)}${info.number ? '' : ` <small>${escape(info.label.toLowerCase())}</small>`}</span>${isReviewed(file, record) ? '<span class="tick">✓<span class="sr-only"> reviewed</span></span>' : ''}</a></li>`;
+  }).join('')}</ol>`;
+}
+
+/** Turn each quoted cipher into an exhibit that can be copied or sent to the tools. */
+function presentExhibits(story) {
+  story.querySelectorAll('pre, blockquote').forEach((element, index, all) => {
+    const lines = [...element.querySelectorAll('.line')].map(line => line.textContent.trim());
+    const text = lines.length ? lines.join('\n')
+      : element.tagName === 'PRE' ? element.textContent.split('\n').map(line => line.trim()).join('\n').trim()
+      : element.textContent.replace(/\s+/g, ' ').trim();
+    const name = all.length > 1 ? `Exhibit ${index + 1}` : 'Exhibit';
+    const button = (label, action) => {
+      const node = document.createElement('button');
+      node.type = 'button';
+      node.textContent = label;
+      node.setAttribute('aria-label', `${label}: ${name.toLowerCase()}`);
+      node.addEventListener('click', action);
+      return node;
+    };
+    const figure = document.createElement('figure');
+    const caption = document.createElement('figcaption');
+    const title = document.createElement('span');
+    title.textContent = name;
+    figure.className = 'exhibit';
+    caption.append(title, button('copy', () => { void copy(text, `${name} copied.`); }), button('open in tools', () => {
+      $('#tool-input').value = text;
+      runTool();
+      openWorkbench('tools');
+    }));
+    element.textContent = text;
+    element.replaceWith(figure);
+    figure.append(element, caption);
+  });
+  for (const paragraph of story.querySelectorAll('p')) {
+    if (paragraph.textContent.trim() !== 'https://github.com/nodepec') continue;
+    const link = document.createElement('a');
+    Object.assign(link, { href: 'https://github.com/nodepec', target: '_blank', rel: 'noopener noreferrer', textContent: 'github.com/nodepec' });
+    paragraph.replaceChildren(link);
+  }
+}
+
+function renderHints() {
+  const { hints } = active.chapter;
+  const shown = state.hints[activeKey()] ?? 0;
+  $('#hints').hidden = !hints.length;
+  $('#hint-list').innerHTML = hints.slice(0, shown).map(hint => `<li>${hint}</li>`).join('');
+  $('#reveal-hint').hidden = shown >= hints.length;
+  $('#reveal-hint').textContent = `Reveal hint ${shown + 1} of ${hints.length}`;
+}
+
+function renderReview() {
+  const reviewed = state.reviewed.includes(activeKey());
+  $('#review-toggle').setAttribute('aria-pressed', String(reviewed));
+  $('#review-toggle').textContent = reviewed ? 'Reviewed' : 'Mark as reviewed';
+}
+
+function renderRecord() {
+  const { file, chapter } = active;
+  const info = recordInfo(chapter);
+  const position = file.chapters.indexOf(chapter);
+  $('#record-trail').textContent = [...new Set([file.title, info.label, info.category])].filter(part => part !== 'Case chapter').join(' / ').toLowerCase();
+  $('#record-position').textContent = `${position + 1} of ${file.chapters.length}`;
+  $('#record-title').textContent = chapter.title;
+  // Only the bundled case files are rendered as HTML. Nothing a visitor types ever is.
+  $('#story').innerHTML = chapter.body;
+  presentExhibits($('#story'));
+  renderContents();
+  renderHints();
+  renderReview();
+  for (const [id, record] of [['previous', file.chapters[position - 1]], ['next', file.chapters[position + 1]]]) {
+    $(`#${id}`).href = record ? linkTo(file, record) : '#/';
+    $(`#${id}-title`).textContent = record ? record.title : 'All cases';
+  }
+}
+
+$('#reveal-hint').addEventListener('click', () => {
+  state.hints[activeKey()] = Math.min(active.chapter.hints.length, (state.hints[activeKey()] ?? 0) + 1);
+  renderHints();
+  save();
+});
+$('#review-toggle').addEventListener('click', () => {
+  const key = activeKey();
+  state.reviewed = state.reviewed.includes(key) ? state.reviewed.filter(item => item !== key) : [...state.reviewed, key];
+  renderReview();
+  renderContents();
+  save();
+});
+
+/* Workbench: the blue panel beside the page, or a sheet below it on small screens. */
+function selectPanel(name) {
+  for (const id of ['notes', 'tools']) {
+    $(`#${id}-tab`).setAttribute('aria-selected', String(id === name));
+    $(`#${id}-tab`).tabIndex = id === name ? 0 : -1;
+    $(`#${id}-panel`).hidden = id !== name;
+  }
+}
+function setOpen(open) { workbench.classList.toggle('open', open); }
+function openWorkbench(name) {
+  selectPanel(name);
+  setOpen(true);
+  if (name === 'tools') $('#methods input:checked').focus({ preventScroll: true });
+  else if (active) notebook.focus({ preventScroll: true });
+}
+for (const id of ['notes', 'tools']) $(`#${id}-tab`).addEventListener('click', () => { selectPanel(id); setOpen(true); });
+$('.bench-tabs').addEventListener('keydown', event => {
+  const target = { ArrowLeft: 'notes', Home: 'notes', ArrowRight: 'tools', End: 'tools' }[event.key];
+  if (!target) return;
+  event.preventDefault();
+  selectPanel(target);
+  $(`#${target}-tab`).focus();
+});
+$('#workbench-close').addEventListener('click', () => { setOpen(false); $('#notes-tab').focus(); });
+document.addEventListener('keydown', event => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'j') { event.preventDefault(); openWorkbench('notes'); }
+  if (event.key === 'Escape' && compact.matches && workbench.classList.contains('open')) setOpen(false);
+});
+
+function renderNotebook() {
+  $('#note-page').hidden = !active;
+  $('#note-index').hidden = Boolean(active);
+  if (active) {
+    $('#note-title').textContent = active.chapter.title;
+    notebook.value = state.notes[activeKey()] ?? '';
+    return;
+  }
+  const written = cases.flatMap(file => file.chapters.filter(record => state.notes[keyFor(file.id, record.id)]?.trim()).map(record => ({ file, record })));
+  $('#note-intro').textContent = written.length ? 'Your notes so far.' : 'Every record has its own page here. Open one and start writing. Nothing you write leaves this browser.';
+  $('#note-list').innerHTML = written.map(({ file, record }) => `<li><a href="${linkTo(file, record)}">${escape(record.title)}</a><p>${escape(state.notes[keyFor(file.id, record.id)].trim().slice(0, 140))}</p></li>`).join('');
+}
+notebook.addEventListener('input', () => {
+  state.notes[activeKey()] = notebook.value.slice(0, 12000);
+  setText($('#note-status'), 'saving');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, 300);
+});
+window.addEventListener('pagehide', save);
+
+$('#export-notes').addEventListener('click', () => {
+  save();
+  const url = URL.createObjectURL(new Blob([notebookMarkdown(state)], { type: 'text/markdown;charset=utf-8' }));
+  const link = Object.assign(document.createElement('a'), { href: url, download: 'the-challenges-notebook.md' });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  toast('Notebook exported.');
+});
+
+/* Cipher tools */
+const parameters = {
+  caesar: { label: 'Shift', value: '13', mode: 'numeric' },
+  vigenere: { label: 'Key', value: '', mode: 'text' },
+  railfence: { label: 'Rails, 2 to 12', value: '3', mode: 'numeric' },
+};
+$('#methods').insertAdjacentHTML('beforeend', Object.entries(methods).map(([id, method], index) =>
+  `<label><input type="radio" name="method" value="${id}"${index ? '' : ' checked'}><span>${escape(method.label.replace(' decrypt', '').replace(' → text', ''))}</span></label>`).join(''));
+const method = () => $('#methods input:checked').value;
+
+function runTool() {
+  const text = $('#tool-input').value;
+  const needsKey = method() === 'vigenere' && !$('#parameter').value.trim();
+  let output = '';
+  let problem = '';
+  if (text.trim() && !needsKey) try { output = decode(method(), text, $('#parameter').value); } catch (error) { problem = error.message; }
+  $('#tool-output').value = output;
+  $('#tool-output').placeholder = needsKey ? 'Enter a key to see the result.' : '';
+  setText($('#tool-error'), problem);
+}
+function chooseMethod() {
+  const parameter = parameters[method()];
+  $('#method-about').textContent = methods[method()].detail;
+  $('#parameter-field').hidden = !parameter;
+  if (parameter) {
+    $('#parameter-label').textContent = parameter.label;
+    $('#parameter').value = parameter.value;
+    $('#parameter').inputMode = parameter.mode;
+  }
+  runTool();
+}
+$('#methods').addEventListener('change', chooseMethod);
+$('#parameter').addEventListener('input', runTool);
+$('#tool-input').addEventListener('input', runTool);
+$('#copy-output').addEventListener('click', () => {
+  const text = $('#tool-output').value;
+  if (text) void copy(text, 'Result copied.'); else toast('There is no result to copy yet.');
+});
+
+/* Pages */
+function render() {
+  if (notebook.value && active) save();
+  active = parseRoute(location.hash);
+  $('#overview').hidden = Boolean(active);
+  $('#record').hidden = !active;
+  document.title = active ? `${recordInfo(active.chapter).title} / The Challenges` : 'The Challenges / nodepec';
+  if (active) { state.last = activeKey(); renderRecord(); } else renderOverview();
+  renderNotebook();
+  save();
+  cat.show(!active);
+  if ($('#contents').matches(':popover-open')) $('#contents').hidePopover();
+  workspace.scrollTop = 0;
+}
+/** Pick up what another tab saved, so that this one never writes older notes over it. */
+function refresh() {
+  load();
+  if (active) { renderContents(); renderHints(); renderReview(); } else renderOverview();
+  renderNotebook();
+}
+window.addEventListener('storage', event => { if (event.key === STORAGE_KEY) refresh(); });
+window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
+window.addEventListener('hashchange', () => { render(); (active ? $('#reader') : workspace).focus({ preventScroll: true }); });
+// The skip link must not count as a page.
+$('.skip-link').addEventListener('click', event => { event.preventDefault(); workspace.focus({ preventScroll: true }); });
+
+const savedEffects = preferences.get('effects');
+setEffects(savedEffects ? savedEffects === 'true' : effects);
+chooseMethod();
+render();
+// Nothing to write about yet on the case list, so start with the tools.
+selectPanel(active ? 'notes' : 'tools');
+document.body.classList.remove('starting');
+
+// The home page offers updates. Here a new version waits for the next visit, so notes are never interrupted.
+if (import.meta.env.PROD) navigator.serviceWorker?.register('/sw.js', { updateViaCache: 'none' }).catch(() => {});

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en" data-theme="blue">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <title>The Challenges / nodepec</title>
+  <meta name="description" content="Follow nodepec's cipher trails. Two open cases, a notebook, and the tools to pull them apart." />
+  <meta name="theme-color" content="#04060b" />
+  <link rel="canonical" href="%slot:url%challenges/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="The Challenges / nodepec" />
+  <meta property="og:description" content="Follow nodepec's cipher trails. Two open cases, a notebook, and the tools to pull them apart." />
+  <meta property="og:url" content="%slot:url%challenges/" />
+  <meta property="og:image" content="%slot:url%og.jpg" />
+  <meta property="og:image:width" content="1142" />
+  <meta property="og:image:height" content="599" />
+  <meta property="og:image:alt" content="A black cat with glowing blue eyes, drawn in ciphertext" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="preload" href="/src/fonts/martian-mono.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/src/style.css" />
+  <link rel="stylesheet" href="./style.css" />
+  <script type="module" src="./app.js"></script>
+</head>
+<body class="starting">
+  <a class="skip-link" href="#workspace">Skip to content</a>
+
+  <div class="app" id="app">
+    <header class="bar">
+      <nav class="tabs" aria-label="Pages">
+        <a class="tab" href="/#home">home</a>
+        <a class="tab" href="/#projects">projects</a>
+        <a class="tab" href="/#about">about</a>
+        <a class="tab" href="#/" aria-current="page">challenges</a>
+      </nav>
+      <div class="bar-tools">
+        <button class="effects" id="motion-toggle" type="button" aria-pressed="true">effects <span>on</span></button>
+      </div>
+    </header>
+
+    <main class="workspace" id="workspace" tabindex="-1">
+      <noscript><p class="needs-script">The case files, notebook and cipher tools all run in your browser, so this page needs JavaScript.</p></noscript>
+
+      <section id="overview" aria-labelledby="overview-title">
+        <div class="home stage">
+          <canvas class="cat" id="cat" aria-hidden="true"></canvas>
+          <div class="hero">
+            <h1 id="overview-title">The Challenges</h1>
+            <p class="lead">My ciphers, wrapped in a story. Follow the evidence and work out what fits.</p>
+            <div class="actions"><a class="button" id="start" href="#/">Open the first case</a></div>
+          </div>
+        </div>
+        <div id="cases"></div>
+        <p class="colophon">Built by nodepec, yxha on Discord. <a class="text-link" href="https://github.com/nodepec/bio-website/tree/main/challenges" target="_blank" rel="noopener noreferrer">Source</a> <button class="effects" type="button" aria-pressed="true">effects <span>on</span></button></p>
+      </section>
+
+      <div class="record" id="record" hidden>
+        <nav class="contents" id="contents" aria-label="Records in this case" popover></nav>
+        <article class="reader" id="reader" tabindex="-1" aria-labelledby="record-title">
+          <div class="reader-top">
+            <p class="tagline" id="record-trail"></p>
+            <button class="contents-open" type="button" popovertarget="contents">contents, <span id="record-position"></span></button>
+          </div>
+          <h1 id="record-title"></h1>
+          <div class="story" id="story"></div>
+          <section class="hints" id="hints" aria-labelledby="hints-title">
+            <h2 id="hints-title">Need a lead?</h2>
+            <ol id="hint-list" aria-live="polite"></ol>
+            <button class="outline" id="reveal-hint" type="button"></button>
+          </section>
+          <footer class="reader-end">
+            <button class="review" id="review-toggle" type="button" aria-pressed="false">Mark as reviewed</button>
+            <p>For your own tracking. It doesn’t check your answer.</p>
+            <nav class="turn" aria-label="Move between records">
+              <a id="previous" href="#/"><span>Previous</span><strong id="previous-title"></strong></a>
+              <a id="next" href="#/"><span>Next</span><strong id="next-title"></strong></a>
+            </nav>
+          </footer>
+        </article>
+      </div>
+    </main>
+
+    <aside class="shell workbench" id="workbench" aria-label="Notebook and cipher tools">
+      <div class="shell-bar">
+        <div class="bench-tabs" role="tablist" aria-label="Workbench">
+          <button id="notes-tab" type="button" role="tab" aria-selected="true" aria-controls="notes-panel" aria-keyshortcuts="Control+J Meta+J">notebook</button>
+          <button id="tools-tab" type="button" role="tab" aria-selected="false" aria-controls="tools-panel" tabindex="-1">cipher tools</button>
+        </div>
+        <button class="bench-close" id="workbench-close" type="button" aria-label="Close workbench">close</button>
+      </div>
+
+      <section class="bench" id="notes-panel" role="tabpanel" aria-labelledby="notes-tab">
+        <div class="note-page" id="note-page" hidden>
+          <label for="notebook" id="note-title"></label>
+          <textarea id="notebook" maxlength="12000" spellcheck="false" placeholder="A building name. A possible key. Something to come back to."></textarea>
+        </div>
+        <div class="note-index" id="note-index">
+          <p id="note-intro"></p>
+          <ul id="note-list"></ul>
+        </div>
+        <footer class="bench-foot"><span id="note-status" role="status"></span><button id="export-notes" type="button">export all</button></footer>
+      </section>
+
+      <section class="bench tools" id="tools-panel" role="tabpanel" aria-labelledby="tools-tab" hidden>
+        <fieldset class="methods" id="methods"><legend class="sr-only">Cipher</legend></fieldset>
+        <p class="method-about" id="method-about"></p>
+        <div class="tool-field" id="parameter-field" hidden>
+          <label for="parameter" id="parameter-label"></label>
+          <input id="parameter" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200" />
+        </div>
+        <div class="tool-field grow">
+          <label for="tool-input">Ciphertext</label>
+          <textarea id="tool-input" maxlength="20000" spellcheck="false" placeholder="Type or paste it here, or press “open in tools” on an exhibit."></textarea>
+        </div>
+        <div class="tool-field grow">
+          <div class="result-head"><label for="tool-output">Result</label><button id="copy-output" type="button">copy</button></div>
+          <textarea id="tool-output" readonly spellcheck="false"></textarea>
+          <p class="tool-error" id="tool-error" role="status"></p>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>

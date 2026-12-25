@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { check, puzzles } from '../src/flags.ts';
+import { cases } from '../challenges/data.js';
+import { featured } from '../src/content.ts';
 import { renderPage } from '../src/render.ts';
 
 const root = new URL('../', import.meta.url);
@@ -18,6 +20,22 @@ test('the page renders complete, with no template markers left', () => {
 
 test('new-tab links are isolated from this page', () => {
   for (const [tag] of renderPage(read('index.html')).matchAll(/<a [^>]*target="_blank"[^>]*>/g)) assert.match(tag, /rel="noopener noreferrer"/);
+});
+
+test('The Challenges is part of this site, and its summary matches the real cases', () => {
+  assert.deepEqual(featured.cases.map(({ name, records }) => [name, records]), cases.map(file => [file.title, file.chapters.length]));
+  const home = renderPage(read('index.html'));
+  const [link] = home.match(/<a [^>]*href="\/challenges\/"[^>]*>/);
+  assert.doesNotMatch(link, /_blank/, 'opens in place');
+  assert.doesNotMatch(home, /nodepec\.github\.io\/The-Challenges/);
+  const page = renderPage(read('challenges/index.html'));
+  assert.doesNotMatch(page, /slot:/);
+  assert.match(page, /rel="canonical" href="https:\/\/www\.l33t\.ing\/challenges\/"/);
+  const bar = html => [...html.matchAll(/<a class="tab"[^>]*>(\w+)<\/a>/g)].map(match => match[1]);
+  assert.deepEqual(bar(page), ['home', 'projects', 'about', 'challenges']);
+  assert.deepEqual(bar(home), bar(page), 'both pages share one top bar');
+  const ids = [...page.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]);
+  assert.equal(new Set(ids).size, ids.length, 'ids are unique');
 });
 
 test('flags are checked by digest and never shipped as text', async () => {
