@@ -26,11 +26,13 @@ self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
-  const shell = event.request.mode === 'navigate' && ['/', '/index.html'].includes(url.pathname);
-  if (!shell && !PATHS.has(url.pathname)) return;
+  // "/", "/index.html", "/challenges" and "/challenges/" all name a page.
+  const page = url.pathname.replace(/(\\/index\\.html|\\/)?$/, '/index.html');
+  const path = event.request.mode === 'navigate' && PATHS.has(page) ? page : url.pathname;
+  if (!PATHS.has(path)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    return (await cache.match(shell ? '/index.html' : url.pathname)) || fetch(event.request);
+    return (await cache.match(path)) || fetch(event.request);
   })());
 });
 `;

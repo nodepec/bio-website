@@ -14,7 +14,7 @@ const file = (text: string): FileNode => ({ kind: 'file', data: encode(text.ends
 const dir = (entries: Record<string, Node>): DirNode => ({ kind: 'dir', entries: new Map(Object.entries(entries)) });
 
 const projectFile = (item: { name: string; summary: string; links: readonly { label: string; href: string }[] }) =>
-  file(`# ${item.name}\n\n${item.summary}\n\n${item.links.map(link => `${link.label}: ${link.href}`).join('\n')}`);
+  file(`# ${item.name}\n\n${item.summary}\n\n${item.links.map(link => `${link.label}: ${new URL(link.href, site.url).href}`).join('\n')}`);
 
 const root = dir({
   '.cat': file(cat),

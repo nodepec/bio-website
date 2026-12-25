@@ -50,6 +50,8 @@ test('folders and page names move the page, and old links still resolve', async 
   assert.deepEqual((await run('about')).actions, [{ type: 'navigate', route: 'about' }]);
   assert.deepEqual((await run('open projects')).actions, [{ type: 'navigate', route: 'projects' }]);
   assert.equal((await run('open particlejs')).actions[0].href, 'https://nodepec.github.io/ParticleJS/');
+  assert.deepEqual((await run('open the-challenges')).actions, [{ type: 'visit', href: '/challenges/' }]);
+  assert.match((await run('cat projects/the-challenges.md')).text, /https:\/\/www\.l33t\.ing\/challenges\//);
   assert.match((await run('open https://example.com')).error, /nothing to open/);
   assert.deepEqual(['#profile', '#skills', '#links', '#writeups', '#about', '#nope'].map(routeFromHash), ['home', 'about', 'about', 'projects', 'about', undefined]);
 });

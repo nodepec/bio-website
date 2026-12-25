@@ -43,7 +43,7 @@ export function createRouter(onChange: (route: Route) => void, animate: () => bo
   // No hash means home; an unknown one (such as the skip link's) keeps the current page.
   const sync = () => navigate(routeFromHash(location.hash) ?? (location.hash && current ? current : 'home'), { push: false });
 
-  $('.tabs').addEventListener('keydown', event => {
+  $('#tabs').addEventListener('keydown', event => {
     const at = routes.indexOf(current ?? 'home');
     const last = routes.length - 1;
     const moves: Record<string, number> = { ArrowRight: at === last ? 0 : at + 1, ArrowLeft: at === 0 ? last : at - 1, Home: 0, End: last };

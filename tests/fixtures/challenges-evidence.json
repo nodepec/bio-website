@@ -1,0 +1,254 @@
+[
+  {
+    "caseId": "mission-log",
+    "chapter": "the-brief",
+    "payloads": [],
+    "hints": []
+  },
+  {
+    "caseId": "mission-log",
+    "chapter": "ping-from-the-field",
+    "payloads": [
+      "51.4492441, -2.5872027, 3a, 7y, 279.97h, 92.54t"
+    ],
+    "hints": [
+      "Those numbers resemble map coordinates with camera parameters.",
+      "Latitude/longitude first; heading/tilt follow.",
+      "The building name you land on may be useful later."
+    ]
+  },
+  {
+    "caseId": "mission-log",
+    "chapter": "whispers-on-the-wire",
+    "payloads": [
+      "“That intersection has its cynpr”",
+      "“E96 DEC66E G:6H 96C6 :D 8C62E”"
+    ],
+    "hints": [
+      "The word “cynpr” is a clue—apply a common alphabet rotation.",
+      "Try ROT13 on the whole sentence.",
+      "Then tackle the second line; it uses a different scheme."
+    ]
+  },
+  {
+    "caseId": "mission-log",
+    "chapter": "the-locked-letter",
+    "payloads": [
+      "X hybjk hp hsowps igznaop dfr grrfpipizy bptjssg kh ooxpisipk bcix ioopgy IX YIT8 reoo xlzp swvt mfnn pszcp Ccri Pv Vwlwps"
+    ],
+    "hints": [
+      "This looks like a polyalphabetic cipher.",
+      "Consider using the building name (no spaces) as a repeating key.",
+      "Classic Vigenère workflow will restore the message."
+    ]
+  },
+  {
+    "caseId": "mission-log",
+    "chapter": "open-source-shadows",
+    "payloads": [],
+    "hints": [
+      "Scan profile README and pinned repos for odd strings or base64-like blobs.",
+      "Check commit messages/tags for acrostics or aligned dates.",
+      "A subtle keyword may be hidden in plain sight."
+    ]
+  },
+  {
+    "caseId": "mission-log",
+    "chapter": "the-meeting-spot",
+    "payloads": [
+      "“uryyb jr fubhyq zrrg ng gur zrrgvat fcbg 12 jr pna gnyx zber jura jr trg gurer”",
+      "79 65 73 20 69 20 73 61 69 64 20 54 68 65 20 4d 65 65 74 69 6e 67 20 53 70 6f 74 20 31 32"
+    ],
+    "hints": [
+      "One line uses the same rotation you saw earlier.",
+      "The numeric pairs are hexadecimal ASCII.",
+      "Decode both, then combine to get time + location."
+    ]
+  },
+  {
+    "caseId": "mission-log",
+    "chapter": "the-final-dump",
+    "payloads": [
+      "76b16e99f83621692d2785aff46e7ef78ca3b75ad0f46ff531a956fe1b6edf10f9200b8c991059a12625647b84ead9b334edf72f5725ff83a7833efcdc454e429c521ff21173f50eec9e38899ad4a0772d6881dde72f5d87b43ca1906135ce8513d5302bfc6fc821a08688f55745ccd2e9c2f376a33e8cb7afa49d0842ff5051ffba3e8c23f78908238b59515f497aea7b1ad0f1335e52061a6f70deb76c1759af5aae95e3d7312179f827430f446c17c17cf1745b7c1c6418e826a48fda93ec899738f9cfa09caea597769b929ff274"
+    ],
+    "hints": [
+      "The character set suggests hex-encoded data rather than plain text.",
+      "Test whether it’s a digest (e.g., SHA-256) or ciphertext requiring a key.",
+      "Try interpreting as bytes; look for file signature clues."
+    ]
+  },
+  {
+    "caseId": "mission-log",
+    "chapter": "next-steps",
+    "payloads": [],
+    "hints": []
+  },
+  {
+    "caseId": "accomplices",
+    "chapter": "dead-drop-debrief",
+    "payloads": [
+      "You’ve seen this before—different city, same engineer. They layer simple tricks so the whole looks complicated. Pull one thread, then another."
+    ],
+    "hints": []
+  },
+  {
+    "caseId": "accomplices",
+    "chapter": "ops-channel-night-shift",
+    "payloads": [
+      "[22:07] SCOUT-4: handoff missed; decoys peeled to river road. [22:08] COORD-1: eyes up; chatter says \"same pattern again\". [22:10] SCOUT-4: they left a packet in a phone case — four shards. [22:12] COORD-1: paste all fragments to case board. order unknown."
+    ],
+    "hints": []
+  },
+  {
+    "caseId": "accomplices",
+    "chapter": "fragment-a",
+    "payloads": [
+      "ERERN ESDDO TIO"
+    ],
+    "hints": [
+      "Letters seem to follow a zigzag path.",
+      "Try a rail fence arrangement.",
+      "Three rails should untangle it."
+    ]
+  },
+  {
+    "caseId": "accomplices",
+    "chapter": "fragment-b",
+    "payloads": [
+      "37 32 20 68 6f 75 72 73 20 61 66 74 65 72 20 73 75 6e 73 65 74"
+    ],
+    "hints": [
+      "These are hexadecimal pairs.",
+      "Convert each to ASCII.",
+      "You’ll reveal a time window."
+    ]
+  },
+  {
+    "caseId": "accomplices",
+    "chapter": "drone-feed-warehouse-row",
+    "payloads": [
+      "The paint traces form a rhythm, as if words are sliding along a scale."
+    ],
+    "hints": []
+  },
+  {
+    "caseId": "accomplices",
+    "chapter": "fragment-c",
+    "payloads": [
+      "RB EMXZBV"
+    ],
+    "hints": [
+      "This is a polyalphabetic cipher.",
+      "Think Vigenère.",
+      "The key is hidden in another fragment."
+    ]
+  },
+  {
+    "caseId": "accomplices",
+    "chapter": "fragment-d",
+    "payloads": [
+      "RZDUEVESNO"
+    ],
+    "hints": [
+      "The layout wants a grid.",
+      "Try a columnar transposition.",
+      "Use the first word of Fragment A’s directive as the key."
+    ]
+  },
+  {
+    "caseId": "accomplices",
+    "chapter": "fragment-e",
+    "payloads": [
+      "UL FD IKRQW LQ SODFH | VM GE JLRYXW MQ TQDG | WK HF HKQXV RP ROCF"
+    ],
+    "hints": [
+      "Simple shift cipher.",
+      "Classic Caesar shift.",
+      "Look for the word SAFEHOUSE to align it."
+    ]
+  },
+  {
+    "caseId": "accomplices",
+    "chapter": "fragment-f",
+    "payloads": [
+      "Service trucks occasionally park where lanes narrow. All crews must log arrivals on entry—safety first. Forklifts operate near containers without escort. Every dock light must remain functional after dusk. Hatches and roll-ups are to be secured nightly."
+    ],
+    "hints": [
+      "Check the first letters.",
+      "Read vertically for a hidden word.",
+      "It’s an acrostic."
+    ]
+  },
+  {
+    "caseId": "accomplices",
+    "chapter": "stakeout-field-notes",
+    "payloads": [],
+    "hints": []
+  },
+  {
+    "caseId": "accomplices",
+    "chapter": "fragment-g",
+    "payloads": [
+      "NZ PUK QW&K RZKAVP QZ OL XQIX"
+    ],
+    "hints": [
+      "Again polyalphabetic.",
+      "Yes, Vigenère.",
+      "Key comes from the directive in Fragment A."
+    ]
+  },
+  {
+    "caseId": "accomplices",
+    "chapter": "case-board-string-map",
+    "payloads": [],
+    "hints": []
+  },
+  {
+    "caseId": "accomplices",
+    "chapter": "cross-solve-the-rendezvous",
+    "payloads": [
+      "“Make it sing,” your partner mutters—slang for “make the pieces lock.”"
+    ],
+    "hints": []
+  },
+  {
+    "caseId": "accomplices",
+    "chapter": "meta-puzzle-door-panel",
+    "payloads": [],
+    "hints": []
+  },
+  {
+    "caseId": "accomplices",
+    "chapter": "final-transmission",
+    "payloads": [],
+    "hints": []
+  },
+  {
+    "caseId": "accomplices",
+    "chapter": "teaser-challenge-3-the-handler",
+    "payloads": [
+      "Four arcs forming a broken circle. The fifth is always scratched out."
+    ],
+    "hints": []
+  },
+  {
+    "caseId": "handler",
+    "chapter": "briefing",
+    "payloads": [],
+    "hints": []
+  },
+  {
+    "caseId": "handler",
+    "chapter": "symbol-motif",
+    "payloads": [
+      "Four arcs forming a broken circle. The fifth is always scratched out."
+    ],
+    "hints": []
+  },
+  {
+    "caseId": "handler",
+    "chapter": "status",
+    "payloads": [],
+    "hints": []
+  }
+]

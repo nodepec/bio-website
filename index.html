@@ -27,11 +27,14 @@
 
   <div class="app" id="app">
     <header class="bar">
-      <nav class="tabs" role="tablist" aria-label="Pages">
-        <a class="tab" id="tab-home" href="#home" role="tab" aria-controls="home" aria-selected="true">home</a>
-        <a class="tab" id="tab-projects" href="#projects" role="tab" aria-controls="projects" aria-selected="false" tabindex="-1">projects</a>
-        <a class="tab" id="tab-about" href="#about" role="tab" aria-controls="about" aria-selected="false" tabindex="-1">about</a>
-      </nav>
+      <div class="tabs">
+        <nav class="tabs" id="tabs" role="tablist" aria-label="Pages">
+          <a class="tab" id="tab-home" href="#home" role="tab" aria-controls="home" aria-selected="true">home</a>
+          <a class="tab" id="tab-projects" href="#projects" role="tab" aria-controls="projects" aria-selected="false" tabindex="-1">projects</a>
+          <a class="tab" id="tab-about" href="#about" role="tab" aria-controls="about" aria-selected="false" tabindex="-1">about</a>
+        </nav>
+        <a class="tab" href="/challenges/">challenges</a>
+      </div>
       <div class="bar-tools">
         <button id="motion-toggle" type="button" aria-pressed="true">effects <span id="motion-label">on</span></button>
         <button id="palette-open" type="button" aria-label="Open command palette" aria-keyshortcuts="Control+K Meta+K"><kbd>ctrl k</kbd><span class="touch-label">menu</span></button>

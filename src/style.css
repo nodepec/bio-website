@@ -74,8 +74,8 @@
   .tabs { display: flex; }
   .tab { position: relative; display: flex; align-items: center; padding-inline: 14px; color: var(--muted); }
   .tab:hover { color: var(--ink); }
-  .tab[aria-selected='true'] { color: var(--ink); }
-  .tab[aria-selected='true']::after { content: ''; position: absolute; inset: auto 14px 10px; height: 2px; background: var(--accent); view-transition-name: tab-mark; }
+  .tab:is([aria-selected='true'], [aria-current]) { color: var(--ink); }
+  .tab:is([aria-selected='true'], [aria-current])::after { content: ''; position: absolute; inset: auto 14px 10px; height: 2px; background: var(--accent); view-transition-name: tab-mark; }
   .tab:focus-visible { outline-offset: -6px; }
   .bar-tools { display: flex; align-items: center; gap: 20px; color: var(--muted); font-size: 12px; }
   .bar-tools button { min-height: 44px; white-space: nowrap; }
@@ -137,7 +137,17 @@
   @media (max-width: 899px) and (max-height: 520px) { .shell:not(.open) .shell-bar { display: none; } }
   /* Still in the menu, where there is room for it. */
   @media (max-width: 480px) { #motion-toggle { display: none; } }
-  @media (max-width: 420px) { .bar { padding-left: calc(var(--edge) - 10px); } .tab { padding-inline: 10px; } .tab[aria-selected='true']::after { inset-inline: 10px; } }
+  @media (max-width: 480px) {
+    .bar { gap: 8px; padding-inline: calc(var(--edge) - 8px) 14px; }
+    .tab { padding-inline: 8px; font-size: 13px; font-stretch: 80%; }
+    .tab:is([aria-selected='true'], [aria-current])::after { inset-inline: 8px; }
+    .touch-label { font-size: 13px; }
+  }
+  @media (max-width: 359px) {
+    .tab { padding-inline: 7px; font-size: 12px; font-stretch: 75%; }
+    .tab:is([aria-selected='true'], [aria-current])::after { inset-inline: 7px; }
+    .touch-label { font-size: 12px; font-stretch: 75%; }
+  }
 }
 
 @layer pages {

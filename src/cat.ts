@@ -2,12 +2,12 @@ import fragment from './cat.frag?raw';
 
 const VERTEX = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1., 0., 1.); }`;
-// What the cursor uncovers.
+// What the cursor uncovers. ASCII only: one byte is one character.
 const MESSAGE = 'four flags are hidden on this site. start in the shell: ls -a  //  small hypotheses > quick tests > record > refine  //  ';
 const UNIFORMS = ['uSize', 'uCell', 'uCat', 'uGaze', 'uLens', 'uPulse', 'uLid', 'uPupil', 'uTime', 'uGround', 'uAccent', 'uAtlas', 'uMessage'] as const;
 const MAX_RATIO = 2;
 
-interface Options { animate: () => boolean; colors: () => { ground: string; accent: string } }
+interface Options { animate: () => boolean; colors: () => { ground: string; accent: string }; message?: string }
 
 function compile(gl: WebGL2RenderingContext): WebGLProgram {
   const program = gl.createProgram();
@@ -43,10 +43,10 @@ function rgb(color: string): [number, number, number] {
 }
 
 /**
- * The cat on the home page. It draws only while visible, holds a still frame
+ * The cat on the home page and The Challenges. It draws only while visible, holds a still frame
  * when motion is off, and leaves the plain ASCII cat in place without WebGL 2.
  */
-export function createCat(canvas: HTMLCanvasElement, { animate, colors }: Options) {
+export function createCat(canvas: HTMLCanvasElement, { animate, colors, message = MESSAGE }: Options) {
   const stage = canvas.parentElement!;
   let gl: WebGL2RenderingContext | null = null;
   let at = {} as Record<typeof UNIFORMS[number], WebGLUniformLocation | null>;
@@ -113,7 +113,7 @@ export function createCat(canvas: HTMLCanvasElement, { animate, colors }: Option
     texture(gl, 0, gl.LINEAR);
     texture(gl, 1, gl.NEAREST);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, MESSAGE.length, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new TextEncoder().encode(MESSAGE));
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, message.length, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new TextEncoder().encode(message));
     gl.uniform1i(at.uAtlas, 0);
     gl.uniform1i(at.uMessage, 1);
     recolor();
