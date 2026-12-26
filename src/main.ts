@@ -110,9 +110,9 @@ const boot = createBoot({
 const needsArguments = new Set(['cd', 'cat', 'grep', 'head', 'tail', 'wc', 'base64', 'xxd', 'rot13', 'xor', 'rev', 'sha256sum', 'open', 'curl', 'submit', 'hint', 'echo', 'theme', 'effects']);
 const paletteItems: PaletteItem[] = [
   { title: 'Home', detail: 'page', select: () => visitPage('home') },
-  { title: 'Projects', detail: 'page', keywords: 'work writeups', select: () => visitPage('projects') },
+  { title: 'Projects', detail: 'page', keywords: 'work', select: () => visitPage('projects') },
   { title: 'About', detail: 'page', keywords: 'skills links contact', select: () => visitPage('about') },
-  ...[featured, ...projects].map(item => ({ title: item.name, detail: item.links[0]!.label.toLowerCase(), keywords: 'project', select: () => visit(item.links[0]!.href) })),
+  ...[featured, ...projects].map(item => ({ title: item.name, detail: item.links[0]!.label.toLowerCase(), keywords: `project ${item.made}`, select: () => visit(item.links[0]!.href) })),
   ...links.map(link => ({ title: link.label, detail: link.detail, keywords: 'link', select: () => visit(link.href) })),
   ...themes.map(name => ({ title: `Theme: ${name}`, detail: 'colours', keywords: 'color', select: () => setTheme(name) })),
   { title: 'Toggle effects', detail: 'motion', keywords: 'animation accessibility', select: () => setEffects(!effects) },

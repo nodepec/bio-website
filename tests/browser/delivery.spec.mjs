@@ -1,6 +1,6 @@
 import { expect, test } from './site.mjs';
 
-const pages = { '/': '#home', '/challenges/': '#cases .case' };
+const pages = { '/': '#home', '/challenges/': '#cases .case', '/writeups/': '.coins a', '/writeups/pecan-coin-2022/': '.steps summary' };
 const started = async (page, path) => {
   await expect(page.locator('body')).not.toHaveClass(/starting/);
   await expect(page.locator(pages[path]).first()).toBeVisible();
@@ -9,17 +9,22 @@ const started = async (page, path) => {
 
 test.describe('without a network', () => {
   test.use({ expected: [/./] }); // Every engine words its own network errors.
-  test('both pages open from the saved copy', async ({ page, context, returning }) => {
+  test('every page opens from the saved copy', async ({ page, context, returning }) => {
     await page.goto('/');
     await page.evaluate(async () => {
       const { active } = await navigator.serviceWorker.ready;
       if (active.state !== 'activated') await new Promise(done => active.addEventListener('statechange', done, { once: true }));
     });
     await context.setOffline(true);
-    for (const path of ['/challenges/', '/']) {
+    let visits = 0;
+    page.on('request', request => { if (request.isNavigationRequest()) visits++; });
+    for (const path of ['/challenges/', '/writeups/', '/writeups/pecan-coin-2022/', '/']) {
       await page.goto(path);
       await started(page, path);
     }
+    // The pictures of the coins are not saved, and a page must not reload itself over that.
+    await page.waitForTimeout(500);
+    expect(visits).toBe(4);
   });
 });
 

@@ -71,7 +71,10 @@ export const projects: readonly Project[] = [
     name: 'Pecan+ solutions',
     made: 'Writeups',
     summary: 'How I solved the Pecan+ challenge coins, 2022 to 2026.',
-    links: [{ label: 'Read them', href: 'https://github.com/nodepec/pecan-pluh' }],
+    links: [
+      { label: 'Read them', href: '/writeups/' },
+      { label: 'Source', href: 'https://github.com/nodepec/pecan-pluh' },
+    ],
   },
 ];
 
