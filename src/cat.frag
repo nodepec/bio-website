@@ -8,7 +8,8 @@ uniform vec2 uCell;      // one character, px
 uniform vec3 uCat;       // centre x, centre y, head radius, px
 uniform vec2 uGaze;      // -1..1, y up
 uniform vec3 uLens;      // pointer x, y, px; strength 0..1
-uniform vec3 uPulse;     // origin x, y, px; radius px
+uniform vec3 uRipples[MAX_RIPPLES]; // origin x, y, px; radius px
+uniform int uRippleCount;
 uniform float uLid;      // 1 open, 0 shut
 uniform float uPupil;    // 0 slit, 1 round
 uniform float uTime;
@@ -123,7 +124,8 @@ void main() {
 
   // The pointer and click ripples decrypt what they touch.
   float lens = uLens.z * below(.62, 1., length((centre - uLens.xy) * vec2(.55, 1.)) / (uCell.x * 13.) + seed * .22);
-  float ring = uPulse.z > 0. ? below(0., uCell.x * 7., abs(length(centre - uPulse.xy) - uPulse.z)) : 0.;
+  float ring = 0.;
+  for (int i = 0; i < uRippleCount; i++) ring = max(ring, below(0., uCell.x * 7., abs(length(centre - uRipples[i].xy) - uRipples[i].z)));
   float plain = max(lens, ring) * (1. - tone.y);
   float length_ = float(textureSize(uMessage, 0).x);
   float index = mod(cell.x + cell.y * 23., length_);

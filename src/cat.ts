@@ -1,18 +1,19 @@
 import fragment from './cat.frag?raw';
+import { createRipples, MAX_RIPPLES } from './ripples.ts';
 import { rgb } from './theme.ts';
 
 const VERTEX = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1., 0., 1.); }`;
 // What the cursor uncovers. ASCII only: one byte is one character.
 const MESSAGE = 'four flags are hidden on this site. start in the shell: ls -a  //  small hypotheses > quick tests > record > refine  //  ';
-const UNIFORMS = ['uSize', 'uCell', 'uCat', 'uGaze', 'uLens', 'uPulse', 'uLid', 'uPupil', 'uTime', 'uGround', 'uAccent', 'uAtlas', 'uMessage'] as const;
+const UNIFORMS = ['uSize', 'uCell', 'uCat', 'uGaze', 'uLens', 'uRipples', 'uRippleCount', 'uLid', 'uPupil', 'uTime', 'uGround', 'uAccent', 'uAtlas', 'uMessage'] as const;
 const MAX_RATIO = 2;
 
 interface Options { animate: () => boolean; colors: () => { ground: string; accent: string }; message?: string }
 
 function compile(gl: WebGL2RenderingContext): WebGLProgram {
   const program = gl.createProgram();
-  for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, fragment]] as const) {
+  for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, fragment.replace('MAX_RIPPLES', String(MAX_RIPPLES))]] as const) {
     const shader = gl.createShader(type)!;
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
@@ -59,7 +60,10 @@ export function createCat(canvas: HTMLCanvasElement, { animate, colors, message 
   let blinkAt = -1;
   let happyUntil = 0;
   let alertUntil = 0;
-  let pulse = { x: 0, y: 0, start: -1 };
+  const ripples = createRipples();
+  const rippleData = new Float32Array(MAX_RIPPLES * 3);
+  // Whatever hides the whole cat, by name. Drawing what nobody can see only burns battery.
+  const covers = new Set<string>();
 
   function paintAtlas() {
     if (!gl) return;
@@ -153,9 +157,10 @@ export function createCat(canvas: HTMLCanvasElement, { animate, colors, message 
     gl.uniform1f(at.uTime, clock);
     gl.uniform2f(at.uGaze, gaze.x, gaze.y);
     gl.uniform3f(at.uLens, pointer.x * ratio, pointer.y * ratio, lens);
-    const age = pulse.start < 0 ? -1 : (now - pulse.start) / 1000;
-    if (age > 3) pulse.start = -1;
-    gl.uniform3f(at.uPulse, pulse.x * ratio, pulse.y * ratio, delta && age >= 0 ? age * 620 * ratio : 0);
+    // A still frame has no ripples.
+    const count = delta ? ripples.write(rippleData, now, ratio) : 0;
+    if (count) gl.uniform3fv(at.uRipples, rippleData, 0, count * 3);
+    gl.uniform1i(at.uRippleCount, count);
     gl.uniform1f(at.uLid, lid);
     gl.uniform1f(at.uPupil, pupil);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -169,14 +174,15 @@ export function createCat(canvas: HTMLCanvasElement, { animate, colors, message 
   }
 
   function sync() {
-    const run = shown && animate() && !document.hidden && !!gl;
+    if (!animate()) ripples.clear();
+    const run = shown && !covers.size && animate() && !document.hidden && !!gl;
     if (run && !frame) { previous = performance.now(); frame = requestAnimationFrame(tick); }
     if (!run && frame) { cancelAnimationFrame(frame); frame = 0; }
-    if (!run && shown) draw(0);
+    if (!run && shown && !covers.size) draw(0);
   }
 
   function ripple(x: number, y: number) {
-    if (animate()) pulse = { x, y, start: performance.now() };
+    if (animate()) ripples.add(x, y, performance.now());
   }
 
   try {
@@ -195,7 +201,10 @@ export function createCat(canvas: HTMLCanvasElement, { animate, colors, message 
         pointer.near = event.target instanceof Element && stage.contains(event.target);
       };
       const release = (event: PointerEvent) => { if (event.pointerType !== 'mouse') pointer.near = false; };
-      window.addEventListener('pointermove', track, { passive: true });
+      // By share in view: Chromium calls a canvas its scroller has clipped away entirely "intersecting", at 0%.
+      new IntersectionObserver(entries => cover('scrolled away', entries.at(-1)!.intersectionRatio < .01), { threshold: .01 }).observe(canvas);
+      // Nothing is watching while the cat is not being drawn.
+      window.addEventListener('pointermove', event => { if (frame) track(event); }, { passive: true });
       document.documentElement.addEventListener('pointerleave', () => { pointer.near = false; });
       // A tap arrives with no move before it, so the press itself says where it is.
       stage.addEventListener('pointerdown', event => { track(event); ripple(pointer.x, pointer.y); });
@@ -209,13 +218,24 @@ export function createCat(canvas: HTMLCanvasElement, { animate, colors, message 
     console.warn('The cat is hiding: WebGL could not start.', error);
   }
 
+  function cover(layer: string, on: boolean) {
+    if (on) covers.add(layer); else covers.delete(layer);
+    sync();
+  }
+
   return {
     recolor,
     sync,
-    show(visible: boolean) { shown = visible; sync(); },
+    cover,
+    show(visible: boolean) {
+      shown = visible;
+      // Pages open at the top. Draw at once, so that the page transition has a cat to show.
+      if (visible) covers.delete('scrolled away');
+      sync();
+    },
     /** Eyes shut behind the boot screen, then open on arrival. */
-    sleep() { awake = false; lid = 0; },
-    wake() { awake = true; nextBlink = performance.now() + 2500; sync(); },
+    sleep() { awake = false; lid = 0; cover('boot', true); },
+    wake() { awake = true; nextBlink = performance.now() + 2500; cover('boot', false); },
     pet() { happyUntil = performance.now() + 3500; ripple(head.x, head.y); },
     celebrate() { alertUntil = performance.now() + 2500; ripple(head.x, head.y); },
   };
