@@ -4,7 +4,7 @@ My personal site: [l33t.ing](https://www.l33t.ing/). A black cat drawn in cipher
 
 ## Run it
 
-Node.js 22.12 or newer.
+Node.js 24.
 
 ```sh
 npm ci
