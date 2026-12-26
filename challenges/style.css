@@ -158,7 +158,7 @@
   @media (max-width: 899px) {
     .workbench:not(.open) .bench { display: none; }
     .workbench.open .bench-close { display: block; }
-    .workbench .bench:not([hidden]) { flex: none; height: min(58dvh, 520px); padding-inline: 18px; }
+    .workbench .bench:not([hidden]) { padding-inline: 18px; }
     .workbench:not(.open) .bench-tabs [aria-selected='true'] { color: var(--field-muted); box-shadow: none; }
     .bench textarea, .bench input:not([type='radio']) { font-size: 16px; }
     .workbench .shell-bar { height: 48px; padding-bottom: env(safe-area-inset-bottom); box-sizing: content-box; }

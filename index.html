@@ -20,7 +20,7 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="preload" href="/src/fonts/martian-mono.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/src/style.css" />
-  <script type="module" src="/src/main.ts"></script>
+  <script type="module" src="/src/main.ts" blocking="render"></script>
 </head>
 <body class="starting">
   <a class="skip-link" href="#workspace">Skip to content</a>
@@ -58,7 +58,10 @@
     <section class="shell" id="shell" aria-label="Shell">
       <header class="shell-bar">
         <button class="shell-toggle" id="shell-toggle" type="button" aria-expanded="false" aria-controls="shell-log">shell</button>
-        <button id="flag-count" type="button" data-command="flags" aria-label="Flags found">0/4 flags</button>
+        <span class="shell-bar-tools">
+          <button id="flag-count" type="button" data-command="flags" aria-label="Flags found">0/4 flags</button>
+          <button class="shell-close" id="shell-close" type="button">close</button>
+        </span>
       </header>
       <div class="shell-log" id="shell-log" role="log" aria-label="Shell output" tabindex="0">
         <p class="motd">Four flags are hidden on this site.<br />Everything you type runs in your browser.</p>
@@ -90,7 +93,7 @@
         <div><dt>ip</dt><dd id="boot-ip">resolving</dd></div>
         <div><dt>sys</dt><dd id="boot-system">detecting</dd></div>
       </dl>
-      <button class="button" id="boot-enter" type="button">Press Enter to continue</button>
+      <button class="button" id="boot-enter" type="button"><span class="key-label">Press Enter to continue</span><span class="touch-label">Tap to continue</span></button>
     </div>
   </section>
 

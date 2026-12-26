@@ -5,10 +5,12 @@ import { featured, links, projects, site } from './content.ts';
 import { $, preferences, setText, toast } from './dom.ts';
 import { createMatrix } from './effects.ts';
 import { puzzles } from './flags.ts';
+import { createDecoder } from './hero.ts';
 import { registerOffline } from './offline.ts';
 import { createPalette, type PaletteItem } from './palette.ts';
 import { createRouter, routeFromHash } from './router.ts';
 import { createShell } from './shell.ts';
+import { themeColors } from './theme.ts';
 
 const root = document.documentElement;
 const startedAt = Date.now();
@@ -20,19 +22,26 @@ let theme: Theme = 'blue';
 let effects = !reducedMotion.matches;
 
 const animate = () => effects;
-const token = (name: string) => getComputedStyle(root).getPropertyValue(name).trim();
+// View transition types arrived with the object form of startViewTransition, so one check covers both.
+const themeFade = typeof CSS !== 'undefined' && CSS.supports('selector(:active-view-transition-type(theme))');
 
 const solved = new Set((preferences.get('flags') ?? '').split(',').filter(Boolean).map(Number).filter(index => index in puzzles));
 const showFlagCount = () => setText($('#flag-count'), `${solved.size}/${puzzles.length} flags`);
 
-const cat = createCat($<HTMLCanvasElement>('#cat'), { animate, colors: () => ({ ground: token('--ground'), accent: token('--accent') }) });
-const matrix = createMatrix($<HTMLCanvasElement>('#matrix-canvas'), undefined, () => ({ trail: token('--accent'), head: '#ffffff' }));
+const cat = createCat($<HTMLCanvasElement>('#cat'), { animate, colors: () => themeColors[theme] });
+const matrix = createMatrix($<HTMLCanvasElement>('#matrix-canvas'), undefined, () => ({ trail: themeColors[theme].accent, head: '#ffffff' }));
+const title = createDecoder($('h1'), animate);
 
 function setTheme(value: Theme) {
-  theme = value;
-  root.dataset.theme = value;
-  preferences.set('theme', value);
-  cat.recolor();
+  const apply = () => {
+    theme = value;
+    root.dataset.theme = value;
+    preferences.set('theme', value);
+    cat.recolor();
+  };
+  // A change of colours crossfades instead of snapping.
+  if (value !== theme && animate() && themeFade) document.startViewTransition({ update: apply, types: ['theme'] });
+  else apply();
 }
 
 function setEffects(value: boolean, persist = true) {
@@ -72,6 +81,7 @@ function handle(action: Action) {
       preferences.set('flags', [...solved].join());
       showFlagCount();
       cat.celebrate();
+      try { navigator.vibrate?.(16); } catch { /* Not every browser offers haptics. */ }
       break;
   }
 }
@@ -81,7 +91,7 @@ const shell = createShell(() => ({ theme, effects, startedAt, solved, get }), ha
 const boot = createBoot({
   animate,
   onOpen() { matrix.stop(); palette.close(); cat.sleep(); },
-  onClose() { cat.wake(); if (keyboardFirst.matches) shell.focus(); },
+  onClose() { cat.wake(); title.play(); if (keyboardFirst.matches) shell.focus(); },
 });
 
 const needsArguments = new Set(['cd', 'cat', 'grep', 'head', 'tail', 'wc', 'base64', 'xxd', 'rot13', 'xor', 'rev', 'sha256sum', 'open', 'curl', 'submit', 'hint', 'echo', 'theme', 'effects']);
@@ -122,6 +132,20 @@ document.addEventListener('keydown', event => {
 });
 window.addEventListener('offline', () => toast('You are offline. The site still works.'));
 
+// Moving between this page and The Challenges is a view transition, unless effects are off.
+for (const name of ['pageswap', 'pagereveal']) {
+  window.addEventListener(name, event => { if (!effects) (event as Event & { viewTransition?: ViewTransition | null }).viewTransition?.skipTransition(); });
+}
+
+// A light that follows the pointer over the feature card. CSS does the drawing from two custom properties.
+const feature = document.querySelector<HTMLElement>('.feature');
+feature?.addEventListener('pointermove', event => {
+  if (!effects || event.pointerType !== 'mouse') return;
+  const box = feature.getBoundingClientRect();
+  feature.style.setProperty('--mx', `${event.clientX - box.left}px`);
+  feature.style.setProperty('--my', `${event.clientY - box.top}px`);
+}, { passive: true });
+
 const clock = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Perth', hour: '2-digit', minute: '2-digit', hour12: false });
 const tellTime = () => setText($('#perth-time'), clock.format());
 tellTime();
@@ -141,5 +165,5 @@ document.body.classList.remove('starting');
 // The boot screen greets each new visit. Links straight to a page skip it.
 const deepLink = routeFromHash(location.hash);
 if ((!deepLink || deepLink === 'home') && !preferences.visited()) boot.show();
-else cat.wake();
+else { cat.wake(); if (router.current === 'home') title.play(); }
 registerOffline();
