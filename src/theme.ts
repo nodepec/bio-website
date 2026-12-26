@@ -11,6 +11,9 @@ export const themeColors: Readonly<Record<Theme, { ground: string; accent: strin
   ice: { ground: '#04060b', accent: '#7fe0ff' },
 };
 
+/** Saved settings can hold anything, including names every object inherits. */
+export const isTheme = (value: string | null): value is Theme => value !== null && Object.hasOwn(themeColors, value);
+
 /** A #rgb or #rrggbb colour as 0..1 components, or undefined for anything else. */
 export function rgb(color: string): [number, number, number] | undefined {
   const hex = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(color.trim())?.[1];

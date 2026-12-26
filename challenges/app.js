@@ -1,6 +1,6 @@
 import { createCat } from '../src/cat.ts';
 import { $, pageTransitions, preferences, setText, toast } from '../src/dom.ts';
-import { themeColors } from '../src/theme.ts';
+import { isTheme, themeColors } from '../src/theme.ts';
 import { cases } from './data.js';
 import { decode, methods } from './lib/ciphers.js';
 import { STORAGE_KEY, emptyState, normaliseState, parseRoute, keyFor, notebookMarkdown, recordInfo, navigationTitle } from './lib/workspace.js';
@@ -43,7 +43,7 @@ let effects = !reducedMotion.matches;
 const effectsButtons = document.querySelectorAll('.effects');
 const cat = createCat($('#cat'), {
   animate: () => effects,
-  colors: () => themeColors[theme] ?? themeColors.blue,
+  colors: () => themeColors[theme],
   message: `${cases.map(file => `${file.title}. ${file.subtitle}`).join('  //  ').toLowerCase()}  //  `,
 });
 
@@ -57,11 +57,12 @@ function setEffects(value) {
   cat.sync();
 }
 function restoreSettings() {
-  theme = preferences.get('theme') ?? 'blue';
+  const saved = preferences.get('theme');
+  theme = isTheme(saved) ? saved : 'blue';
   root.dataset.theme = theme;
   cat.recolor();
-  const saved = preferences.get('effects');
-  setEffects(saved ? saved === 'true' : !reducedMotion.matches);
+  const savedEffects = preferences.get('effects');
+  setEffects(savedEffects ? savedEffects === 'true' : !reducedMotion.matches);
 }
 for (const button of effectsButtons) button.addEventListener('click', () => { setEffects(!effects); preferences.set('effects', String(effects)); });
 reducedMotion.addEventListener('change', () => { if (!preferences.get('effects')) setEffects(!reducedMotion.matches); });

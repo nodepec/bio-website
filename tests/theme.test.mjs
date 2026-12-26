@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { themes } from '../src/commands.ts';
-import { rgb, themeColors } from '../src/theme.ts';
+import { isTheme, rgb, themeColors } from '../src/theme.ts';
 
 const root = new URL('../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
@@ -16,6 +16,11 @@ test('the shader paints with the same colours as the stylesheet', () => {
     assert.equal(themeColors[name].accent, property(block, '--accent'), name);
     assert.equal(themeColors[name].ground, property(base, '--ground'), name);
   }
+});
+
+test('only the site’s own theme names are accepted from storage', () => {
+  for (const name of themes) assert.equal(isTheme(name), true, name);
+  for (const bad of [null, '', 'neon', 'Blue', 'constructor', '__proto__', 'toString']) assert.equal(isTheme(bad), false, String(bad));
 });
 
 test('colours parse as hex, and nothing else is trusted', () => {

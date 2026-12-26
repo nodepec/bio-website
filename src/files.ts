@@ -74,10 +74,21 @@ export function pathMatches(partial: string, cwd = HOME): string[] {
 export function expand(pattern: string, cwd = HOME): string[] {
   if (!pattern.includes('*')) return [pattern];
   const slash = pattern.lastIndexOf('/') + 1;
-  const matcher = new RegExp(`^${pattern.slice(slash).split('*').map(part => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`);
+  // Each piece between stars takes its first match. A regular expression retries every split, which can take minutes.
+  const [head = '', ...middle] = pattern.slice(slash).split('*');
+  const tail = middle.pop() ?? '';
+  const matches = (name: string) => {
+    if (name.length < head.length + tail.length || !name.startsWith(head) || !name.endsWith(tail)) return false;
+    let at = head.length;
+    return middle.every(part => {
+      const found = name.indexOf(part, at);
+      at = found + part.length;
+      return found >= 0 && at <= name.length - tail.length;
+    });
+  };
   const hidden = pattern.startsWith('.', slash) ? '.' : '';
   const found = pathMatches(pattern.slice(0, slash) + hidden, cwd)
     .map(name => name.replace(/\/$/, ''))
-    .filter(name => matcher.test(name.slice(slash)));
+    .filter(name => matches(name.slice(slash)));
   return found.length ? found : [pattern];
 }

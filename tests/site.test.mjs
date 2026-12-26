@@ -51,5 +51,5 @@ test('the content policy allows this site only', () => {
   const [{ headers }] = JSON.parse(read('vercel.json')).headers;
   const policy = headers.find(({ key }) => key === 'Content-Security-Policy').value;
   assert.match(policy, /default-src 'self'/);
-  assert.doesNotMatch(policy, /unsafe|https?:|\*/);
+  assert.doesNotMatch(policy, /unsafe|https?:|data:|\*/);
 });
