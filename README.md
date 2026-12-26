@@ -33,7 +33,7 @@ Everything the site says is in [`src/content.ts`](src/content.ts): the intro, pr
 
 ## Hosting
 
-Vercel, using the Vite preset. [`vercel.json`](vercel.json) sets the Content Security Policy, the other security headers, and long-lived caching for hashed assets. `api/session.js` returns the visitor's own IP address. The boot screen asks for it only when the visitor chooses to see it, and the site does not store it or send it anywhere else.
+Vercel, using the Vite preset. [`vercel.json`](vercel.json) sets the Content Security Policy and the other security headers. Assets have no long-lived caching on purpose: Vercel would send that header with a "not found" answer too, and a browser that asks for a file while a new version is being published would remember the answer for as long. The service worker makes repeat visits fast instead, and [`public/recover.js`](public/recover.js) reloads a page whose files have just been replaced. `api/session.js` returns the visitor's own IP address. The boot screen asks for it only when the visitor chooses to see it, and the site does not store it or send it anywhere else.
 
 On a plain static host everything else still works and the boot screen shows the IP as unavailable.
 
@@ -47,5 +47,6 @@ On a plain static host everything else still works and the boot screen shows the
 | `src/shell.ts`, `src/palette.ts`, `src/router.ts`, `src/boot.ts` | interface |
 | `src/cat.ts`, `src/cat.frag`, `src/effects.ts` | the cat, and the Matrix rain |
 | `src/offline.ts`, `scripts/service-worker.mjs` | offline support |
+| `public/recover.js` | reloads a page that lost its files to a new version |
 
 Typeface: [Martian Mono](https://github.com/evilmartians/mono), SIL Open Font License, self-hosted.

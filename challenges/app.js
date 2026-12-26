@@ -1,5 +1,6 @@
 import { createCat } from '../src/cat.ts';
 import { $, pageTransitions, preferences, setText, toast } from '../src/dom.ts';
+import { registerWorker } from '../src/offline.ts';
 import { isTheme, themeColors } from '../src/theme.ts';
 import { cases } from './data.js';
 import { decode, methods } from './lib/ciphers.js';
@@ -11,7 +12,18 @@ const workbench = $('#workbench');
 const notebook = $('#notebook');
 const compact = matchMedia('(max-width: 899px)');
 
-const escape = value => String(value).replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
+/** Build an element. Strings go in as text, so nothing here is ever read as HTML. */
+function build(tag, attributes, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) if (value) node.setAttribute(name, value);
+  node.append(...children.flat().filter(Boolean));
+  return node;
+}
+// The stories are written in HTML. These exact texts are the only ones the page will read as HTML.
+const stories = new Set(cases.flatMap(file => file.chapters.flatMap(record => [record.body, ...record.hints])));
+const rules = { createHTML(html) { if (!stories.has(html)) throw new TypeError('Only the case files are read as HTML.'); return html; } };
+const caseFiles = window.trustedTypes?.createPolicy('case-files', rules) ?? rules;
+
 const linkTo = (file, record) => `#/case/${file.id}/${record.id}`;
 const isReviewed = (file, record) => state.reviewed.includes(keyFor(file.id, record.id));
 const countReviewed = file => file.chapters.filter(record => isReviewed(file, record)).length;
@@ -79,26 +91,30 @@ function renderOverview() {
   const lead = last ? last.file : cases[0];
   $('#start').href = last ? linkTo(last.file, last.chapter) : linkTo(cases[0], cases[0].chapters[0]);
   $('#start').textContent = last ? `Continue: ${last.chapter.title}` : 'Open the first case';
-  $('#cases').innerHTML = cases.map(file => `
-    <section class="case${file === lead ? ' lead-case' : ''}">
-      <div>
-        <h2><a href="${linkTo(file, file.chapters[0])}">${escape(file.title)}</a>${file.status === 'preview' ? ' <small>preview</small>' : ''}</h2>
-        <p>${escape(file.subtitle)}</p>
-      </div>
-      <div class="progress">
-        <div class="bars" aria-hidden="true">${file.chapters.map(record => `<a tabindex="-1" href="${linkTo(file, record)}" title="${escape(navigationTitle(record))}"${isReviewed(file, record) ? ' class="done"' : ''}></a>`).join('')}</div>
-        <p>${countReviewed(file)} of ${file.chapters.length} reviewed</p>
-      </div>
-    </section>`).join('');
+  $('#cases').replaceChildren(...cases.map(file => build('section', { class: file === lead ? 'case lead-case' : 'case' },
+    build('div', {},
+      build('h2', {}, build('a', { href: linkTo(file, file.chapters[0]) }, file.title), file.status === 'preview' && [' ', build('small', {}, 'preview')]),
+      build('p', {}, file.subtitle)),
+    build('div', { class: 'progress' },
+      build('div', { class: 'bars', 'aria-hidden': 'true' }, file.chapters.map(record => build('a', {
+        tabindex: '-1', href: linkTo(file, record), title: navigationTitle(record), class: isReviewed(file, record) && 'done',
+      }))),
+      build('p', {}, `${countReviewed(file)} of ${file.chapters.length} reviewed`)))));
 }
 
 /* Record reader */
 function renderContents() {
   const { file, chapter } = active;
-  $('#contents').innerHTML = `<h2>${escape(file.title)}</h2><ol>${file.chapters.map(record => {
-    const info = recordInfo(record);
-    return `<li><a href="${linkTo(file, record)}"${record === chapter ? ' aria-current="page"' : ''}><span class="marker" aria-hidden="true">${info.number ?? '·'}</span><span>${info.number ? `<span class="sr-only">${info.label}: </span>` : ''}${escape(record.title)}${info.number ? '' : ` <small>${escape(info.label.toLowerCase())}</small>`}</span>${isReviewed(file, record) ? '<span class="tick">✓<span class="sr-only"> reviewed</span></span>' : ''}</a></li>`;
-  }).join('')}</ol>`;
+  $('#contents').replaceChildren(build('h2', {}, file.title), build('ol', {}, file.chapters.map(record => {
+    const { number, label } = recordInfo(record);
+    return build('li', {}, build('a', { href: linkTo(file, record), 'aria-current': record === chapter && 'page' },
+      build('span', { class: 'marker', 'aria-hidden': 'true' }, String(number ?? '·')),
+      build('span', {},
+        number && build('span', { class: 'sr-only' }, `${label}: `),
+        record.title,
+        !number && [' ', build('small', {}, label.toLowerCase())]),
+      isReviewed(file, record) && build('span', { class: 'tick' }, '✓', build('span', { class: 'sr-only' }, ' reviewed'))));
+  })));
 }
 
 /** Turn each quoted cipher into an exhibit that can be copied or sent to the tools. */
@@ -143,7 +159,11 @@ function renderHints() {
   const { hints } = active.chapter;
   const shown = state.hints[activeKey()] ?? 0;
   $('#hints').hidden = !hints.length;
-  $('#hint-list').innerHTML = hints.slice(0, shown).map(hint => `<li>${hint}</li>`).join('');
+  $('#hint-list').replaceChildren(...hints.slice(0, shown).map(hint => {
+    const item = build('li', {});
+    item.innerHTML = caseFiles.createHTML(hint);
+    return item;
+  }));
   $('#reveal-hint').hidden = shown >= hints.length;
   $('#reveal-hint').textContent = `Reveal hint ${shown + 1} of ${hints.length}`;
 }
@@ -161,8 +181,7 @@ function renderRecord() {
   $('#record-trail').textContent = [...new Set([file.title, info.label, info.category])].filter(part => part !== 'Case chapter').join(' / ').toLowerCase();
   $('#record-position').textContent = `${position + 1} of ${file.chapters.length}`;
   $('#record-title').textContent = chapter.title;
-  // Only the bundled case files are rendered as HTML. Nothing a visitor types ever is.
-  $('#story').innerHTML = chapter.body;
+  $('#story').innerHTML = caseFiles.createHTML(chapter.body);
   presentExhibits($('#story'));
   renderContents();
   renderHints();
@@ -239,7 +258,9 @@ function renderNotebook() {
   }
   const written = cases.flatMap(file => file.chapters.filter(record => state.notes[keyFor(file.id, record.id)]?.trim()).map(record => ({ file, record })));
   $('#note-intro').textContent = written.length ? 'Your notes so far.' : 'Every record has its own page here. Open one and start writing. Nothing you write leaves this browser.';
-  $('#note-list').innerHTML = written.map(({ file, record }) => `<li><a href="${linkTo(file, record)}">${escape(record.title)}</a><p>${escape(state.notes[keyFor(file.id, record.id)].trim().slice(0, 140))}</p></li>`).join('');
+  $('#note-list').replaceChildren(...written.map(({ file, record }) => build('li', {},
+    build('a', { href: linkTo(file, record) }, record.title),
+    build('p', {}, state.notes[keyFor(file.id, record.id)].trim().slice(0, 140)))));
 }
 notebook.addEventListener('input', () => {
   state.notes[activeKey()] = notebook.value.slice(0, 12000);
@@ -267,8 +288,9 @@ const parameters = {
   vigenere: { label: 'Key', value: '', mode: 'text' },
   railfence: { label: 'Rails, 2 to 12', value: '3', mode: 'numeric' },
 };
-$('#methods').insertAdjacentHTML('beforeend', Object.entries(methods).map(([id, method], index) =>
-  `<label><input type="radio" name="method" value="${id}"${index ? '' : ' checked'}><span>${escape(method.label.replace(' decrypt', '').replace(' → text', ''))}</span></label>`).join(''));
+$('#methods').append(...Object.entries(methods).map(([id, { label }], index) => build('label', {},
+  build('input', { type: 'radio', name: 'method', value: id, checked: !index && 'checked' }),
+  build('span', {}, label.replace(' decrypt', '').replace(' → text', '')))));
 const method = () => $('#methods input:checked').value;
 
 function runTool() {
@@ -341,4 +363,4 @@ selectPanel(active ? 'notes' : 'tools');
 document.body.classList.remove('starting');
 
 // Saves the site for offline use. A page already open is never reloaded for a new version, so notes are safe.
-if (import.meta.env.PROD) navigator.serviceWorker?.register('/sw.js', { updateViaCache: 'none' }).catch(() => {});
+if (import.meta.env.PROD && 'serviceWorker' in navigator) registerWorker().catch(() => {});

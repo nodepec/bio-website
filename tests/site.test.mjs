@@ -52,4 +52,13 @@ test('the content policy allows this site only', () => {
   const policy = headers.find(({ key }) => key === 'Content-Security-Policy').value;
   assert.match(policy, /default-src 'self'/);
   assert.doesNotMatch(policy, /unsafe|https?:|data:|\*/);
+  // Text can become HTML or a script address only through a policy that is named here and exists in the code.
+  assert.match(policy, /require-trusted-types-for 'script'/);
+  const allowed = policy.match(/trusted-types ([^;]+)/)[1].split(' ').sort();
+  const created = ['src/offline.ts', 'challenges/app.js'].flatMap(path => [...read(path).matchAll(/createPolicy\('([\w-]+)'/g)].map(match => match[1])).sort();
+  assert.deepEqual(created, allowed);
+});
+
+test('no answer is kept for long, because a missing file would be too', () => {
+  for (const { headers } of JSON.parse(read('vercel.json')).headers) assert.ok(headers.every(({ key }) => key.toLowerCase() !== 'cache-control'));
 });
