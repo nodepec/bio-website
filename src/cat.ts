@@ -1,4 +1,5 @@
 import fragment from './cat.frag?raw';
+import { rgb } from './theme.ts';
 
 const VERTEX = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1., 0., 1.); }`;
@@ -31,15 +32,6 @@ function texture(gl: WebGL2RenderingContext, unit: number, filter: number) {
   for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) {
     gl.texParameteri(gl.TEXTURE_2D, name, value);
   }
-}
-
-/** Any CSS colour as 0..1 RGB. */
-function rgb(color: string): [number, number, number] {
-  const context = new OffscreenCanvas(1, 1).getContext('2d')!;
-  context.fillStyle = color;
-  context.fillRect(0, 0, 1, 1);
-  const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data;
-  return [r / 255, g / 255, b / 255];
 }
 
 /**
@@ -123,8 +115,10 @@ export function createCat(canvas: HTMLCanvasElement, { animate, colors, message 
   function recolor() {
     if (!gl) return;
     const { ground, accent } = colors();
-    gl.uniform3f(at.uGround, ...rgb(ground));
-    gl.uniform3f(at.uAccent, ...rgb(accent));
+    const paint = [rgb(ground), rgb(accent)];
+    if (!paint[0] || !paint[1]) { console.warn('The cat keeps its colours: a theme colour is not hex.', ground, accent); return; }
+    gl.uniform3f(at.uGround, ...paint[0]);
+    gl.uniform3f(at.uAccent, ...paint[1]);
     if (!frame) draw(0);
   }
 

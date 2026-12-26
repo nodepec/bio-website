@@ -16,6 +16,8 @@ export function createShell(state: () => ShellState, onAction: (action: Action) 
   const log = $('#shell-log');
   const prompt = $('#cwd');
   const toggle = $('#shell-toggle');
+  // On phones the open shell is a sheet over the page, so it also closes.
+  const compact = matchMedia('(max-width: 899px)');
   const history: string[] = [];
   let cwd = HOME;
   let cursor = 0;
@@ -145,11 +147,12 @@ export function createShell(state: () => ShellState, onAction: (action: Action) 
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { event.preventDefault(); recall(event.key === 'ArrowUp' ? -1 : 1); }
     else if (event.key === 'ArrowRight' && suggestion && atEnd) { event.preventDefault(); setInput(suggestion); }
     else if (event.key === 'Tab' && !event.shiftKey && input.value.trim()) { event.preventDefault(); completeWord(); }
-    else if (event.key === 'Escape') { setInput(''); input.blur(); }
+    else if (event.key === 'Escape') { setInput(''); input.blur(); if (compact.matches) setOpen(false); }
     else if (control && event.key.toLowerCase() === 'l') { event.preventDefault(); clear(); }
     else if (event.ctrlKey && event.key.toLowerCase() === 'c' && input.selectionStart === input.selectionEnd) { print(`${input.value}^C`); setInput(''); }
   });
   toggle.addEventListener('click', () => setOpen(!shell.classList.contains('open')));
+  $('#shell-close').addEventListener('click', () => { setOpen(false); toggle.focus(); });
 
   return { run, focus() { input.focus({ preventScroll: true }); }, commands: commandList };
 }

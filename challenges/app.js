@@ -1,5 +1,6 @@
 import { createCat } from '../src/cat.ts';
 import { $, preferences, setText, toast } from '../src/dom.ts';
+import { themeColors } from '../src/theme.ts';
 import { cases } from './data.js';
 import { decode, methods } from './lib/ciphers.js';
 import { STORAGE_KEY, emptyState, normaliseState, parseRoute, keyFor, notebookMarkdown, recordInfo, navigationTitle } from './lib/workspace.js';
@@ -32,15 +33,15 @@ function save() {
 }
 
 /* Colours and motion are the site's own settings, shared with the home page. */
-root.dataset.theme = preferences.get('theme') ?? 'blue';
+const theme = preferences.get('theme') ?? 'blue';
+root.dataset.theme = theme;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let effects = !reducedMotion.matches;
 // One in the top bar, and one at the foot of the case list for phones, where the bar has no room.
 const effectsButtons = document.querySelectorAll('.effects');
-const token = name => getComputedStyle(root).getPropertyValue(name).trim();
 const cat = createCat($('#cat'), {
   animate: () => effects,
-  colors: () => ({ ground: token('--ground'), accent: token('--accent') }),
+  colors: () => themeColors[theme] ?? themeColors.blue,
   message: `${cases.map(file => `${file.title}. ${file.subtitle}`).join('  //  ').toLowerCase()}  //  `,
 });
 
@@ -55,6 +56,8 @@ function setEffects(value) {
 }
 for (const button of effectsButtons) button.addEventListener('click', () => { setEffects(!effects); preferences.set('effects', String(effects)); });
 reducedMotion.addEventListener('change', () => { if (!preferences.get('effects')) setEffects(!reducedMotion.matches); });
+// Moving between this page and the home page is a view transition, unless effects are off.
+for (const name of ['pageswap', 'pagereveal']) window.addEventListener(name, event => { if (!effects) event.viewTransition?.skipTransition(); });
 
 async function copy(text, message) {
   try { await navigator.clipboard.writeText(text); toast(message); }

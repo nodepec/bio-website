@@ -1,6 +1,11 @@
 /* Layers, lowest to highest priority. Pages size themselves against the workspace with container queries. */
 @layer reset, base, layout, pages, overlays, motion;
 
+/* Leaving for The Challenges, or arriving from it, is a view transition like a tab change. */
+@view-transition { navigation: auto; }
+/* The highlight that travels along the prompt's line while it has focus. */
+@property --sweep { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+
 @font-face {
   font-family: 'Martian Mono';
   src: url('./fonts/martian-mono.woff2') format('woff2');
@@ -64,6 +69,11 @@
   .text-link { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline 1px; text-underline-offset: 5px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
   .text-link:hover { text-decoration-color: currentColor; }
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+
+  @media (forced-colors: active) {
+    .button, .starters button, .toast { border: 1px solid; }
+    .tab:is([aria-selected='true'], [aria-current])::after, .pips i { background: CanvasText; }
+  }
 }
 
 @layer layout {
@@ -90,7 +100,9 @@
   .shell-bar { display: flex; flex: none; align-items: center; justify-content: space-between; height: var(--bar); padding-inline: 22px; font-size: 12px; }
   .shell-bar button { min-height: 44px; color: var(--field-muted); }
   .shell-bar button:hover { color: #fff; }
+  .shell-bar-tools { display: flex; align-items: center; gap: 18px; }
   .shell-toggle { pointer-events: none; }
+  .shell-close { display: none; }
   .shell-log { flex: 1; min-height: 0; padding: 6px 22px 12px; overflow-y: auto; overflow-wrap: anywhere; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--field-line) transparent; }
   .shell-log:focus-visible { outline-offset: -3px; outline-color: #fff; }
   .motd { color: var(--field-muted); }
@@ -128,9 +140,13 @@
     .shell-toggle::after { content: ' +'; }
     .shell-bar, .prompt, .shell-log { padding-inline: 18px; }
     .prompt { margin: 0; }
-    .shell-log { display: none; flex: none; height: min(46dvh, 420px); }
-    .shell.open .shell-log { display: block; }
-    .shell.open .shell-toggle::after { content: ' −'; }
+    .key-label { display: none; }
+    /* Open, the shell is a sheet over the page, from the top bar to the bottom edge, so the keyboard shrinks it and nothing else. */
+    .shell.open { position: fixed; inset: var(--bar) 0 0; z-index: 30; }
+    .shell-log { display: none; }
+    .shell.open .shell-log { display: block; flex: 1; }
+    .shell.open .shell-toggle::after { content: none; }
+    .shell.open .shell-close { display: block; }
     .shell:not(.open) .prompt { border-top-color: transparent; padding-top: 0; }
     .field input, .ghost { font-size: 16px; }
   }
@@ -168,7 +184,9 @@
   .view-title, .statement { padding: clamp(20px, 5cqi, 56px) var(--edge) clamp(20px, 3.4cqi, 36px); font-size: clamp(28px, 5.4cqi, 52px); font-stretch: 105%; font-weight: 700; line-height: 1.1; letter-spacing: -.05em; text-wrap: balance; }
 
   /* projects */
-  .feature { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px clamp(28px, 6cqi, 72px); padding: clamp(24px, 4.4cqi, 44px) var(--edge); background: var(--solid); color: #fff; }
+  .feature { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px clamp(28px, 6cqi, 72px); padding: clamp(24px, 4.4cqi, 44px) var(--edge); overflow: clip; background: var(--solid); color: #fff; }
+  /* A light under the pointer. The script only moves it; --mx and --my start off the card. */
+  .feature::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(280px circle at var(--mx, -1000px) var(--my, -1000px), #ffffff2e, transparent 70%); opacity: 0; pointer-events: none; }
   .feature :focus-visible { outline-color: #fff; }
   .feature h3 { font-size: clamp(22px, 3.4cqi, 32px); font-weight: 700; line-height: 1.15; letter-spacing: -.04em; }
   .feature p { max-width: 52ch; margin: 14px 0 22px; text-wrap: pretty; }
@@ -233,9 +251,11 @@
   /* Without the script `starting` never goes away, and every page stays readable. */
   body:not(.starting) .view:not(.active) { display: none; }
 
-  .boot { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 24px; overflow: auto; background: var(--ground); cursor: pointer; }
+  .boot { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); overflow: auto; background: var(--ground); cursor: pointer; }
   .boot:focus { outline: 0; }
-  .boot-inner { width: min(400px, 100%); }
+  /* As wide as its widest line, so the centred box is the content, not a box with the content in one corner. */
+  .boot-inner { width: fit-content; max-width: 100%; }
+  .boot .button { width: 100%; justify-content: center; }
   .boot .ascii { color: var(--accent); font-size: clamp(13px, 4vw, 17px); }
   .boot-rows { margin-block: 30px 28px; }
   .boot-rows div { display: grid; grid-template-columns: 4.5em 5em minmax(0, 1fr); opacity: 0; }
@@ -287,10 +307,20 @@
 @layer motion {
   ::view-transition-group(*) { animation-duration: .26s; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  /* A change of theme crossfades the whole page instead. */
+  :root:active-view-transition-type(theme)::view-transition-old(root), :root:active-view-transition-type(theme)::view-transition-old(workspace) { animation: leave .3s ease both; }
+  :root:active-view-transition-type(theme)::view-transition-new(root), :root:active-view-transition-type(theme)::view-transition-new(workspace) { animation: fade .3s ease both; }
   ::view-transition-old(workspace) { animation: leave .12s ease-in both; }
   ::view-transition-new(workspace) { animation: enter .28s .06s cubic-bezier(.2, .8, .2, 1) both; }
   @keyframes leave { to { opacity: 0; } }
   @keyframes enter { from { opacity: 0; translate: 0 10px; } }
+  @keyframes fade { from { opacity: 0; } }
+
+  /* Lists rise into place as they scroll into the workspace. The browser drives this from the scroll position itself. */
+  @supports (animation-timeline: view()) {
+    html[data-motion='on'] :is(.projects li, .elsewhere a, .skills > div) { animation: reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+  }
+  @keyframes reveal { from { opacity: 0; translate: 0 14px; } }
 
   /* `data-motion` starts from the system's reduced-motion setting and follows the effects toggle. */
   html[data-motion='on'] {
@@ -300,7 +330,14 @@
     .boot.leaving { opacity: 0; transition: opacity .35s; }
     .toast { animation: rise .22s ease-out; }
     .palette[open] { animation: drop .16s ease-out; }
+    .entry { transition: opacity .3s, translate .3s; @starting-style { opacity: 0; translate: 0 6px; } }
+    .prompt:focus-within { border-top-color: transparent; border-image: linear-gradient(90deg, var(--field-line) calc(var(--sweep) - 28%), #fff var(--sweep), var(--field-line) calc(var(--sweep) + 28%)) 1; animation: sweep 2.8s linear infinite; }
+    .feature::before { transition: opacity .35s; }
+    .feature:hover::before { opacity: 1; }
+    @media (max-width: 899px) { .shell.open { animation: sheet .3s cubic-bezier(.2, .8, .2, 1); } }
   }
+  @keyframes sweep { from { --sweep: -30%; } to { --sweep: 130%; } }
+  @keyframes sheet { from { opacity: 0; translate: 0 24px; } }
   @keyframes rise { from { opacity: 0; translate: -50% 10px; } }
   @keyframes drop { from { opacity: 0; translate: 0 -8px; } }
 }

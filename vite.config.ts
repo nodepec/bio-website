@@ -9,6 +9,12 @@ import { renderPage } from './src/render.ts';
 const { headers } = JSON.parse(readFileSync(new URL('vercel.json', import.meta.url), 'utf8')) as { headers: { source: string; headers: { key: string; value: string }[] }[] };
 const siteHeaders = Object.fromEntries(headers.find(rule => rule.source === '/(.*)')!.headers.map(({ key, value }) => [key, value]));
 const pages = ['index.html', 'challenges/index.html'];
+// The browser only reads speculation rules served as their own type, which static hosting on Vercel sets from vercel.json.
+const speculation: Connect.NextHandleFunction = (req, res, next) => {
+  if (req.url?.split('?')[0] !== '/speculation.json') { next(); return; }
+  res.setHeader('Content-Type', 'application/speculationrules+json');
+  res.end(readFileSync(new URL('public/speculation.json', import.meta.url)));
+};
 const precached = ['icon.svg', 'manifest.webmanifest'];
 
 export default defineConfig({
@@ -19,9 +25,13 @@ export default defineConfig({
     name: 'nodepec-content',
     transformIndexHtml: { order: 'pre', handler: html => renderPage(html) },
   }, {
+    // The build rewrites the script tag and loses `blocking`, which keeps a cross-document view transition from showing an empty page.
+    name: 'nodepec-render-blocking',
+    transformIndexHtml: { order: 'post', handler: html => html.replace(/<script type="module" crossorigin src=/g, '<script type="module" crossorigin blocking="render" src=') },
+  }, {
     name: 'nodepec-session',
-    configureServer(server) { server.middlewares.use('/api/session', session as Connect.SimpleHandleFunction); },
-    configurePreviewServer(server) { server.middlewares.use('/api/session', session as Connect.SimpleHandleFunction); },
+    configureServer(server) { server.middlewares.use(speculation); server.middlewares.use('/api/session', session as Connect.SimpleHandleFunction); },
+    configurePreviewServer(server) { server.middlewares.use(speculation); server.middlewares.use('/api/session', session as Connect.SimpleHandleFunction); },
   }, {
     name: 'nodepec-offline-shell',
     enforce: 'post',

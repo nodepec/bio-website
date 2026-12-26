@@ -23,6 +23,19 @@
         {
           "key": "Cross-Origin-Opener-Policy",
           "value": "same-origin"
+        },
+        {
+          "key": "Speculation-Rules",
+          "value": "\"/speculation.json\""
+        }
+      ]
+    },
+    {
+      "source": "/speculation.json",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/speculationrules+json"
         }
       ]
     },
