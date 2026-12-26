@@ -14,6 +14,8 @@ npm run build    # type-check, then bundle into dist/
 npm start        # serve dist/ on port 3000 with the production headers
 ```
 
+`npm run test:browsers` opens the built site in the engines of Chrome, Firefox and Safari, on desktop and phone sizes. It needs `npx playwright install` once. Both kinds of test run on every pull request, and `main` only takes what passes.
+
 ## Change the content
 
 Everything the site says is in [`src/content.ts`](src/content.ts): the intro, projects, skills and links. The build renders it into the HTML, and the shell serves the same data as files, so one edit updates both.
