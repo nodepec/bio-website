@@ -16,7 +16,8 @@
   }
   addEventListener('error', ({ target }) => {
     const file = target.src ?? target.href;
-    if (!file?.includes('/assets/')) return;
+    // A page can be used without a picture, and pictures are not saved for offline use.
+    if (!file?.includes('/assets/') || target.tagName === 'IMG') return;
     missing.add(file);
     if (missing.size > 1) return;
     // After the last try, stop. The visitor's own reload starts again.

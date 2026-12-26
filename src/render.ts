@@ -1,11 +1,8 @@
-import { cat, featured, links, profile, projects, site, skills, type Link } from './content.ts';
+import { cat, featured, links, profile, projects, site, skills } from './content.ts';
+import { anchor, escape } from './html.ts';
+import { writeupPages } from './render-writeups.ts';
 
-/** Build-time HTML for the pages, so the site is complete without JavaScript. */
-export const escape = (value: string) => value.replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
-
-/** Pages of this site open in place, everything else in a new tab. */
-const anchor = ({ label, href }: Link, className: string, context = '') =>
-  `<a class="${className}" href="${escape(href)}"${href.startsWith('/') ? '' : ' target="_blank" rel="noopener noreferrer"'}>${escape(label)}${context ? `<span class="sr-only">: ${escape(context)}</span>` : ''}</a>`;
+/* Build-time HTML for the pages, so the site is complete without JavaScript. */
 
 const home = () => `
   <div class="hero">
@@ -71,11 +68,12 @@ const slots: Readonly<Record<string, () => string>> = {
   title: () => escape(site.title),
   description: () => escape(site.description),
   url: () => escape(site.url),
+  ...writeupPages,
 };
 
 /** Fill `<!--slot:name-->` and `%slot:name%` markers. An unknown name is a typo, so fail the build. */
 export function renderPage(template: string): string {
-  return template.replace(/<!--slot:(\w+)-->|%slot:(\w+)%/g, (_, comment?: string, attribute?: string) => {
+  return template.replace(/<!--slot:([\w-]+)-->|%slot:(\w+)%/g, (_, comment?: string, attribute?: string) => {
     const name = comment ?? attribute ?? '';
     const slot = Object.hasOwn(slots, name) ? slots[name] : undefined;
     if (!slot) throw new Error(`Unknown template slot: ${name}`);

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { renderPage } from '../src/render.ts';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -49,10 +50,11 @@ test('every missing file is fetched past the browser cache before the page is as
 
 test('other errors never reload the page', () => {
   assert.deepEqual(visit(tab(), [{}, { href: 'https://bio.test/icon.svg' }]), []);
+  assert.deepEqual(visit(tab(), [{ tagName: 'IMG', src: 'https://bio.test/assets/2022-old.webp' }]), [], 'a picture is not worth it, and is always missing offline');
   const blocked = { getItem() { throw new Error('Storage is blocked'); } };
   assert.deepEqual(visit(blocked, [style]), [], 'without storage it cannot count, so it does nothing');
 });
 
-test('both pages listen before they ask for any other file', () => {
-  for (const page of ['index.html', 'challenges/index.html']) assert.match(read(page), /<head>\s*<meta charset="UTF-8" \/>\s*<script src="\/recover\.js"><\/script>/, page);
+test('every page listens before they ask for any other file', () => {
+  for (const page of ['index.html', 'challenges/index.html', 'writeups/index.html', 'writeups/pecan-coin-2022/index.html']) assert.match(renderPage(read(page)), /<head>\s*<meta charset="UTF-8" \/>\s*<script src="\/recover\.js"><\/script>/, page);
 });
