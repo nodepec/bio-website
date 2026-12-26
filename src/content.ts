@@ -67,6 +67,16 @@ export const projects: readonly Project[] = [
     ],
   },
   {
+    slug: 'l33t-ui',
+    name: 'l33t-ui',
+    made: 'CSS',
+    summary: 'The look of this site as one stylesheet and one small script, so my other pages can share it.',
+    links: [
+      { label: 'Demo', href: 'https://nodepec.github.io/l33t-ui/' },
+      { label: 'Source', href: 'https://github.com/nodepec/l33t-ui' },
+    ],
+  },
+  {
     slug: 'pecan-solutions',
     name: 'Pecan+ solutions',
     made: 'Writeups',

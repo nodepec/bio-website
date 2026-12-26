@@ -25,6 +25,7 @@ Everything the site says is in [`src/content.ts`](src/content.ts): the intro, pr
 - **Three pages:** home, projects, about. They work without JavaScript, and links to the older pages (`#skills`, `#links` and so on) still land in the right place.
 - **[The Challenges](challenges/):** a second page at `/challenges/`, with its own case files, notebook and cipher tools. Notes and progress save in the visitor's browser and are never sent anywhere. The stories are in [`challenges/data.js`](challenges/data.js); a test compares every clue, ciphertext and hint with the originals.
 - **[Writeups](src/writeups.ts):** how the puzzles on the Pecan+ coins were solved, at `/writeups/` and a page for each coin. They are plain HTML that works without JavaScript. Every step stays closed until it is opened. A test works each answer out again from what is on the coin.
+- **Lost visitors:** an address that leads nowhere gets [`404.html`](404.html), with the cat and the way back. The build lists every real page in `sitemap.xml`.
 - **The cat:** one WebGL 2 shader, no libraries. It watches the pointer, blinks, and the cursor decrypts the text it passes over. It draws only while visible. Without WebGL 2 the ASCII cat takes over.
 - **The shell:** a read-only filesystem, pipes, `*` patterns, Tab completion, inline suggestions and history. `help` lists everything. Decoding tools include `base64`, `xxd`, `rot13`, `xor`, `rev` and `sha256sum`. Input is parsed as text and never evaluated.
 - **Four flags** hidden around the site. Start with `ls -a`. Only SHA-256 digests are in this repository, in [`src/flags.ts`](src/flags.ts).
@@ -48,6 +49,8 @@ On a plain static host everything else still works and the boot screen shows the
 | `src/commands.ts`, `src/files.ts`, `src/bytes.ts`, `src/flags.ts` | shell engine, no DOM |
 | `challenges/` | The Challenges: page, styles, stories and cipher tools |
 | `src/writeups.ts`, `src/render-writeups.ts`, `src/writeups.css` | the writeups, and the pages built from them. A file in `writeups/` only names its page |
+| `404.html`, `src/not-found.ts` | the page for a wrong address |
+| `src/settings.ts` | the visitor's theme and effects, on the writeups and the 404 page |
 | `src/reader.css` | reading styles, shared by The Challenges and the writeups |
 | `src/shell.ts`, `src/palette.ts`, `src/router.ts`, `src/boot.ts` | interface |
 | `src/cat.ts`, `src/cat.frag`, `src/effects.ts` | the cat, and the Matrix rain |

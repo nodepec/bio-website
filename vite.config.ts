@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { defineConfig, type Connect } from 'vite';
 import session from './api/session.js';
 import { createServiceWorker } from './scripts/service-worker.mjs';
+import { site } from './src/content.ts';
 import { renderPage } from './src/render.ts';
 import { writeupPages } from './src/render-writeups.ts';
 
@@ -16,12 +17,19 @@ const speculation: Connect.NextHandleFunction = (req, res, next) => {
   res.setHeader('Content-Type', 'application/speculationrules+json');
   res.end(readFileSync(new URL('public/speculation.json', import.meta.url)));
 };
+// Vercel answers an address that leads nowhere with 404.html. So does preview.
+const notFound: Connect.NextHandleFunction = (req, res, next) => {
+  const file = (path: string) => new URL(`dist/${path}`, import.meta.url);
+  if (existsSync(file(`.${req.url?.split('?')[0]}`))) { next(); return; }
+  res.writeHead(404, { ...siteHeaders, 'Content-Type': 'text/html; charset=utf-8' });
+  res.end(readFileSync(file('404.html')));
+};
 const precached = ['icon.svg', 'manifest.webmanifest', 'recover.js'];
 
 export default defineConfig({
   // Unknown addresses are a 404, as they are on Vercel.
   appType: 'mpa',
-  input: Object.fromEntries(pages.map(path => [path === 'index.html' ? 'home' : path.split('/').at(-2)!, path])),
+  input: { ...Object.fromEntries(pages.map(path => [path === 'index.html' ? 'home' : path.split('/').at(-2)!, path])), 'not-found': '404.html' },
   plugins: [{
     name: 'nodepec-content',
     transformIndexHtml: { order: 'pre', handler: html => renderPage(html) },
@@ -32,7 +40,11 @@ export default defineConfig({
   }, {
     name: 'nodepec-session',
     configureServer(server) { server.middlewares.use(speculation); server.middlewares.use('/api/session', session as Connect.SimpleHandleFunction); },
-    configurePreviewServer(server) { server.middlewares.use(speculation); server.middlewares.use('/api/session', session as Connect.SimpleHandleFunction); },
+    configurePreviewServer(server) {
+      server.middlewares.use(speculation);
+      server.middlewares.use('/api/session', session as Connect.SimpleHandleFunction);
+      return () => { server.middlewares.use(notFound); };
+    },
   }, {
     name: 'nodepec-offline-shell',
     enforce: 'post',
@@ -43,9 +55,16 @@ export default defineConfig({
       for (const file of precached) hash.update(readFileSync(new URL(`public/${file}`, import.meta.url)));
       for (const [name, item] of Object.entries(bundle).sort()) hash.update(name).update(item.type === 'chunk' ? item.code : item.source);
       // Not the pictures of the coins. Everything on them is on their pages as text too, and most visitors never open those.
-      const files = Object.keys(bundle).filter(name => !name.endsWith('.webp'));
+      const files = Object.keys(bundle).filter(name => name.startsWith('assets/') && !name.endsWith('.webp'));
       const assets = [...new Set([...pages, ...precached, ...files])].map(name => `/${name}`);
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: createServiceWorker(hash.digest('hex').slice(0, 16), assets) });
+    },
+  }, {
+    name: 'nodepec-sitemap',
+    generateBundle() {
+      const addresses = pages.map(page => new URL(page.replace(/index\.html$/, ''), site.url).href);
+      const source = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${addresses.map(address => `  <url><loc>${address}</loc></url>\n`).join('')}</urlset>\n`;
+      this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source });
     },
   }],
   build: { target: 'es2022' },
