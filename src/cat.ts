@@ -187,16 +187,21 @@ export function createCat(canvas: HTMLCanvasElement, { animate, colors, message 
       document.addEventListener('visibilitychange', sync);
       canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); });
       canvas.addEventListener('webglcontextrestored', () => { setup(); layout(); });
-      window.addEventListener('pointermove', event => {
+      const track = (event: PointerEvent) => {
         const box = canvas.getBoundingClientRect();
         pointer.x = event.clientX - box.left;
         pointer.y = event.clientY - box.top;
         pointer.seen = performance.now();
         pointer.near = event.target instanceof Element && stage.contains(event.target);
-      }, { passive: true });
+      };
+      const release = (event: PointerEvent) => { if (event.pointerType !== 'mouse') pointer.near = false; };
+      window.addEventListener('pointermove', track, { passive: true });
       document.documentElement.addEventListener('pointerleave', () => { pointer.near = false; });
-      stage.addEventListener('pointerdown', () => ripple(pointer.x, pointer.y));
-      stage.addEventListener('pointerup', event => { if (event.pointerType !== 'mouse') pointer.near = false; });
+      // A tap arrives with no move before it, so the press itself says where it is.
+      stage.addEventListener('pointerdown', event => { track(event); ripple(pointer.x, pointer.y); });
+      // A touch that turns into a scroll ends in a cancel, not an up.
+      window.addEventListener('pointerup', release);
+      window.addEventListener('pointercancel', release);
     }
   } catch (error) {
     gl = null;
