@@ -280,10 +280,6 @@
   .matrix .button { position: absolute; top: 20px; right: 20px; }
 
   .toast { position: fixed; bottom: 76px; left: 50%; z-index: 60; width: max-content; max-width: calc(100vw - 24px); padding: 12px 18px; background: var(--ink); color: var(--ground); translate: -50% 0; }
-  /* A passing message sits above the update notice, not over its buttons. */
-  .toast:has(~ .update:not([hidden])) { bottom: 140px; }
-  .update { display: flex; align-items: center; gap: 16px; }
-  .update button { min-height: 32px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
   .toast :focus-visible { outline-color: var(--solid); }
 }
 

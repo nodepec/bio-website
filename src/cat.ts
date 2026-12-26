@@ -1,4 +1,5 @@
 import fragment from './cat.frag?raw';
+import { createPace } from './pace.ts';
 import { createRipples, MAX_RIPPLES } from './ripples.ts';
 import { rgb } from './theme.ts';
 
@@ -8,6 +9,8 @@ void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 
 const MESSAGE = 'four flags are hidden on this site. start in the shell: ls -a  //  small hypotheses > quick tests > record > refine  //  ';
 const UNIFORMS = ['uSize', 'uCell', 'uCat', 'uGaze', 'uLens', 'uRipples', 'uRippleCount', 'uLid', 'uPupil', 'uTime', 'uGround', 'uAccent', 'uAtlas', 'uMessage'] as const;
 const MAX_RATIO = 2;
+// About 60 a second, however fast the screen. A shade under 16.7, so that a 60 Hz screen never skips one.
+const FRAME_MS = 16;
 
 interface Options { animate: () => boolean; colors: () => { ground: string; accent: string }; message?: string }
 
@@ -60,6 +63,7 @@ export function createCat(canvas: HTMLCanvasElement, { animate, colors, message 
   let blinkAt = -1;
   let happyUntil = 0;
   let alertUntil = 0;
+  const due = createPace(FRAME_MS);
   const ripples = createRipples();
   const rippleData = new Float32Array(MAX_RIPPLES * 3);
   // Whatever hides the whole cat, by name. Drawing what nobody can see only burns battery.
@@ -168,6 +172,7 @@ export function createCat(canvas: HTMLCanvasElement, { animate, colors, message 
 
   function tick(time: number) {
     frame = requestAnimationFrame(tick);
+    if (!due(time)) return;
     const delta = Math.min((time - previous) / 1000, .1);
     previous = time;
     draw(delta || .001);

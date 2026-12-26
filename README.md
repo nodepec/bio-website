@@ -29,7 +29,7 @@ Everything the site says is in [`src/content.ts`](src/content.ts): the intro, pr
 - **Motion:** starts from the visitor's reduced-motion setting. The effects button overrides it and is remembered. With effects on, the name decodes out of hex on arrival, moving between the home page and The Challenges is a cross-document view transition, a theme change crossfades, lists rise into place as they scroll (scroll-driven animations), and a light follows the pointer over the feature card. All of it is CSS, apart from the decode.
 - **Phones:** the shell and the workbench open as a full-height sheet, so the on-screen keyboard shrinks the sheet and nothing else.
 - **Speed:** on browsers that support speculation rules, `/challenges/` prerenders while a link to it is hovered, so it opens at once. The rules are in [`public/speculation.json`](public/speculation.json), named by a header in `vercel.json`.
-- **Offline:** a small service worker caches the built files and asks before updating.
+- **Offline:** a small service worker saves the built files. Pages come from the network first, so visitors always open the published version, and from the saved copy when the network is down or slow.
 
 ## Hosting
 

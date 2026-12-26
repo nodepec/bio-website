@@ -339,5 +339,5 @@ render();
 selectPanel(active ? 'notes' : 'tools');
 document.body.classList.remove('starting');
 
-// The home page offers updates. Here a new version waits for the next visit, so notes are never interrupted.
+// Saves the site for offline use. A page already open is never reloaded for a new version, so notes are safe.
 if (import.meta.env.PROD) navigator.serviceWorker?.register('/sw.js', { updateViaCache: 'none' }).catch(() => {});

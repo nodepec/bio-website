@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { createServiceWorker } from '../scripts/service-worker.mjs';
 
-function worker(existing = []) {
+/** `network` answers fetches. Offline unless a test says otherwise. */
+function worker(existing = [], network = () => { throw new Error('Network is offline'); }) {
   const listeners = new Map();
   const stores = new Map(existing.map(key => [key, new Map()]));
   let skips = 0;
@@ -23,7 +24,9 @@ function worker(existing = []) {
   };
   vm.runInNewContext(createServiceWorker('test', ['/index.html', '/challenges/index.html', '/assets/main.js']), {
     URL, Set, caches,
-    fetch() { throw new Error('Network is offline'); },
+    async fetch(request) { return network(request); },
+    // The wait for a slow network is over at once.
+    setTimeout(done) { return setImmediate(done); }, clearTimeout: clearImmediate,
     self: { location: { origin: 'https://bio.test' }, addEventListener(name, handler) { listeners.set(name, handler); }, async skipWaiting() { skips++; }, clients: { async claim() { claims++; } } },
   });
   return {
@@ -41,7 +44,6 @@ function worker(existing = []) {
 test('the shell and built assets work without a network after installation', async () => {
   const service = worker();
   await service.dispatch('install');
-  assert.equal(service.skips, 0, 'new versions wait for explicit approval');
   assert.equal(await service.dispatch('fetch', { request: { method: 'GET', mode: 'navigate', url: 'https://bio.test/?visit=2' } }), 'cached:/index.html');
   assert.equal(await service.dispatch('fetch', { request: { method: 'GET', mode: 'cors', url: 'https://bio.test/assets/main.js' } }), 'cached:/assets/main.js');
 });
@@ -58,7 +60,7 @@ test('each page opens offline from every form of its address', async () => {
 test('unrelated requests and other applications are not captured or deleted', async () => {
   const service = worker(['other-app', 'bio-v1', 'nodepec-shell-old']);
   await service.dispatch('install');
-  assert.equal(service.skips, 1, 'the legacy worker can migrate');
+  assert.equal(service.skips, 1, 'a new version takes over by itself');
   await service.dispatch('activate');
   assert.deepEqual([...service.stores.keys()].sort(), ['nodepec-shell-test', 'other-app']);
   assert.equal(service.claims, 1);
@@ -70,10 +72,24 @@ test('unrelated requests and other applications are not captured or deleted', as
   ]) assert.equal(await service.dispatch('fetch', { request }), undefined);
 });
 
-test('only the explicit update message activates a waiting version', async () => {
-  const service = worker();
-  await service.dispatch('message', { data: { type: 'other' } });
-  assert.equal(service.skips, 0);
-  await service.dispatch('message', { data: { type: 'SKIP_WAITING' } });
-  assert.equal(service.skips, 1);
+test('a visitor online always opens the published version', async () => {
+  const published = { ok: true, version: 'new' };
+  const service = worker([], () => published);
+  await service.dispatch('install');
+  for (const path of ['/', '/challenges/', '/challenges']) {
+    assert.equal(await service.dispatch('fetch', { request: { method: 'GET', mode: 'navigate', url: `https://bio.test${path}` } }), published, path);
+  }
+  assert.equal(await service.dispatch('fetch', { request: { method: 'GET', mode: 'cors', url: 'https://bio.test/assets/main.js' } }), 'cached:/assets/main.js', 'hashed files never go stale');
+});
+
+test('a slow or failing network falls back to the saved page, and a redirect is followed', async () => {
+  const visit = async network => {
+    const service = worker([], network);
+    await service.dispatch('install');
+    return service.dispatch('fetch', { request: { method: 'GET', mode: 'navigate', url: 'https://bio.test/' } });
+  };
+  assert.equal(await visit(() => new Promise(() => {})), 'cached:/index.html', 'no answer in time');
+  assert.equal(await visit(() => ({ ok: false, status: 500 })), 'cached:/index.html', 'server error');
+  const redirect = { ok: false, type: 'opaqueredirect' };
+  assert.equal(await visit(() => redirect), redirect);
 });

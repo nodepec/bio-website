@@ -1,30 +1,12 @@
-import { $, toast } from './dom.ts';
+import { toast } from './dom.ts';
 
-/** Production precaches the built, hashed assets. Updates wait for the visitor. */
+/** Production saves the built files for offline use. New versions need no action: a page opened online is always the published one. */
 export function registerOffline() {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
-  const notice = $('#update-notice');
-  let registration: ServiceWorkerRegistration | undefined;
-  let refreshRequested = false;
-
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (refreshRequested) location.reload(); });
-  navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(value => {
-    registration = value;
-    if (value.waiting) notice.hidden = false;
-    value.addEventListener('updatefound', () => {
-      const installing = value.installing;
-      installing?.addEventListener('statechange', () => {
-        if (installing.state !== 'installed') return;
-        if (navigator.serviceWorker.controller) notice.hidden = false;
-        else toast('Saved for offline use.');
-      });
-    });
+  const firstVisit = !navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(registration => {
+    const { installing } = registration;
+    if (!firstVisit || !installing) return;
+    installing.addEventListener('statechange', () => { if (installing.state === 'installed') toast('Saved for offline use.'); });
   }).catch((error: unknown) => { console.warn('Offline mode could not be registered.', error); });
-
-  $('#update-apply').addEventListener('click', () => {
-    if (!registration?.waiting) { location.reload(); return; }
-    refreshRequested = true;
-    registration.waiting.postMessage({ type: 'SKIP_WAITING' });
-  });
-  $('#update-dismiss').addEventListener('click', () => { notice.hidden = true; });
 }
