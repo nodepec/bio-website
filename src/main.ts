@@ -1,6 +1,6 @@
 import { createBoot } from './boot.ts';
 import { createCat } from './cat.ts';
-import { isTheme, themes, type Action, type Route, type Theme } from './commands.ts';
+import { themes, type Action, type Route, type Theme } from './commands.ts';
 import { featured, links, projects, site } from './content.ts';
 import { $, pageTransitions, preferences, setText, toast, transition } from './dom.ts';
 import { createMatrix } from './effects.ts';
@@ -10,7 +10,7 @@ import { registerOffline } from './offline.ts';
 import { createPalette, type PaletteItem } from './palette.ts';
 import { createRouter, routeFromHash } from './router.ts';
 import { createShell } from './shell.ts';
-import { themeColors } from './theme.ts';
+import { isTheme, themeColors } from './theme.ts';
 
 const root = document.documentElement;
 const startedAt = Date.now();
@@ -57,7 +57,7 @@ function setEffects(value: boolean, persist = true) {
 /** The visitor's saved choices, at once: on arrival, and on coming Back to a page that was kept while they changed. */
 function restoreSettings() {
   const savedTheme = preferences.get('theme');
-  if (savedTheme && isTheme(savedTheme)) applyTheme(savedTheme);
+  if (isTheme(savedTheme)) applyTheme(savedTheme);
   const savedEffects = preferences.get('effects');
   setEffects(savedEffects ? savedEffects === 'true' : !reducedMotion.matches, false);
 }

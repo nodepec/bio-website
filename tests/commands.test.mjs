@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { decode } from '../src/bytes.ts';
 import { commandList, complete, execute, formatUptime, parse } from '../src/commands.ts';
-import { HOME } from '../src/files.ts';
+import { HOME, expand } from '../src/files.ts';
 import { routeFromHash } from '../src/router.ts';
 
 const context = (extra = {}) => ({ cwd: HOME, theme: 'blue', effects: true, startedAt: 0, now: 3_661_000, history: ['whoami', 'ls'], solved: new Set(), get: async path => `fetched ${path}`, ...extra });
@@ -69,7 +69,25 @@ test('decoding tools round-trip through pipes', async () => {
 
 test('curl only reaches this site', async () => {
   assert.equal((await run('curl /robots.txt')).text, 'fetched /robots.txt');
-  for (const path of ['https://example.com', '//example.com', '/\\example.com', 'robots.txt']) assert.match((await run(`curl '${path}'`)).error, /only paths on this site/, path);
+  for (const path of ['https://example.com', '//example.com', '/\\example.com', '/\t/example.com', '/\t\\example.com', '//', 'robots.txt']) assert.match((await run(`curl '${path}'`)).error, /only paths on this site/, path);
+});
+
+test('stars match like a shell, and a long pattern answers at once', async () => {
+  const match = pattern => expand(`projects/${pattern}`).map(path => path.slice('projects/'.length));
+  assert.deepEqual(match('p*.md').sort(), ['particlejs.md', 'pecan-solutions.md', 'python-tools.md']);
+  assert.deepEqual(match('*-*o*.md').sort(), ['pecan-solutions.md', 'python-tools.md']);
+  assert.deepEqual(match('particlejs.md*'), ['particlejs.md']);
+  for (const none of ['particlejs.md*.md', '*jsx*', 'p.*js']) assert.deepEqual(match(none), [none], 'no match keeps the text');
+  const started = performance.now();
+  assert.match((await run(`cat projects/${'*'.repeat(400)}x`)).error, /no such file/);
+  assert.match((await run(`cat projects/${'*a'.repeat(200)}x`)).error, /no such file/);
+  assert.ok(performance.now() - started < 1000);
+});
+
+test('a pipeline that keeps growing is stopped', async () => {
+  const result = await run(`cat .cat${' | xxd'.repeat(60)}`);
+  assert.match(result.error, /^xxd: that is more output/);
+  assert.equal(result.bytes.length, 0);
 });
 
 test('preferences only accept supported values', async () => {

@@ -2,6 +2,7 @@ import { decode, encode, fromBase64, fromHex, fromHexDump, hexDump, rotate, sha2
 import { cat as asciiCat, featured, links, profile, projects, site } from './content.ts';
 import { displayPath, expand, HOME, lookup, pathMatches, resolvePath, type DirNode } from './files.ts';
 import { check, puzzles } from './flags.ts';
+import { isTheme } from './theme.ts';
 
 export const routes = ['home', 'projects', 'about'] as const;
 export type Route = typeof routes[number];
@@ -9,7 +10,6 @@ export const themes = ['blue', 'cobalt', 'ice'] as const;
 export type Theme = typeof themes[number];
 
 export const isRoute = (value: string): value is Route => (routes as readonly string[]).includes(value);
-export const isTheme = (value: string): value is Theme => (themes as readonly string[]).includes(value);
 
 export type Action =
   | { type: 'navigate'; route: Route }
@@ -209,8 +209,7 @@ const commands: ReadonlyMap<string, Command> = new Map(Object.entries({
   curl: { group: 'site', usage: 'curl </path>', about: 'fetch a file from this site', run: async ({ args, context }) => {
     const path = args[0] ?? '';
     if (args.length !== 1) return usage('curl');
-    // One leading slash only: "//host" would leave this site.
-    if (!/^\/(?![/\\])/.test(path)) fail('only paths on this site work here, such as /robots.txt');
+    if (!onThisSite(path)) fail('only paths on this site work here, such as /robots.txt');
     return { text: await context.get(path) };
   } },
   whoami: { group: 'site', usage: 'whoami', about: 'who this is', run: () => ({ text: `${site.title}\n${profile.tagline}\nPerth, Australia. learning + building` }) },
@@ -290,6 +289,12 @@ export function parse(raw: string): string[][] {
   return stages;
 }
 
+/** Compared once parsed, because "//host" leaves this site and so does a tab between the slashes. */
+const onThisSite = (path: string) => path.startsWith('/') && URL.canParse(path, site.url) && new URL(path, site.url).origin === new URL(site.url).origin;
+
+/** Most a command may pass on. Piping hex dumps into each other grows about fourfold every time. */
+const maxOutput = 1_000_000;
+
 export async function execute(raw: string, context: Context): Promise<Result> {
   const actions: Action[] = [];
   let input: Bytes | undefined;
@@ -306,6 +311,7 @@ export async function execute(raw: string, context: Context): Promise<Result> {
       label = `${page ? 'open' : name}: `;
       const output = await command.run({ args: page ? [name] : args, input, context });
       input = output.bytes ?? encode(output.text ? `${trimEnd(output.text)}\n` : '');
+      if (input.length > maxOutput) fail('that is more output than this shell keeps (1 MB)');
       spans = output.spans;
       if (output.actions) actions.push(...output.actions);
     }
