@@ -261,6 +261,9 @@
   .boot-rows div.ready { opacity: 1; }
   .boot-rows dt { color: var(--muted); }
   .boot-rows dd { overflow-wrap: anywhere; }
+  /* A tap that misses it leaves the screen, so it reaches past its own line. */
+  .boot-reveal { margin-block: -12px; padding: 12px 16px 12px 8px; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+  .boot-reveal:hover { color: #fff; }
 
   .palette { width: min(560px, calc(100vw - 24px)); margin: min(14vh, 120px) auto auto; padding: 0; border: 1px solid var(--field-line); background: var(--field); color: #fff; }
   .palette::backdrop { background: #04060bcc; }

@@ -33,7 +33,7 @@ Everything the site says is in [`src/content.ts`](src/content.ts): the intro, pr
 
 ## Hosting
 
-Vercel, using the Vite preset. [`vercel.json`](vercel.json) sets the Content Security Policy, the other security headers, and long-lived caching for hashed assets. `api/session.js` returns the visitor's own IP address for the boot screen. The site does not store it or send it anywhere else.
+Vercel, using the Vite preset. [`vercel.json`](vercel.json) sets the Content Security Policy, the other security headers, and long-lived caching for hashed assets. `api/session.js` returns the visitor's own IP address. The boot screen asks for it only when the visitor chooses to see it, and the site does not store it or send it anywhere else.
 
 On a plain static host everything else still works and the boot screen shows the IP as unavailable.
 

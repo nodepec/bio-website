@@ -13,6 +13,7 @@ export function createBoot({ animate, onOpen, onClose }: BootOptions) {
   const app = $('#app');
   const rows = [...screen.querySelectorAll<HTMLElement>('.boot-rows div')];
   const ip = $('#boot-ip');
+  const reveal = $('#boot-reveal');
   const system = $('#boot-system');
   let generation = 0;
   let open = false;
@@ -26,14 +27,29 @@ export function createBoot({ animate, onOpen, onClose }: BootOptions) {
     timers = [];
   }
 
+  /** Writes only while the opening it was made in is still the current one. */
+  function writer() {
+    const current = generation;
+    return (node: Node, text: string) => { if (current === generation) setText(node, text); };
+  }
+
+  /** Only on request, so a shared screen or a screenshot does not give the address away. */
+  function lookUpIP() {
+    const write = writer();
+    const controller = request = new AbortController();
+    reveal.hidden = true;
+    screen.focus({ preventScroll: true }); // Enter continues again.
+    setText(ip, 'resolving');
+    timers.push(setTimeout(() => controller.abort(), IP_TIMEOUT_MS));
+    void sessionIP(controller.signal).catch(() => 'unavailable').then(value => write(ip, value));
+  }
+
   function show() {
     if (open) return;
     onOpen();
     cancel();
     open = true;
-    const current = generation;
-    const controller = request = new AbortController();
-    const write = (node: Node, text: string) => { if (current === generation) setText(node, text); };
+    const write = writer();
     screen.classList.remove('leaving');
     screen.hidden = false;
     app.inert = true;
@@ -48,10 +64,8 @@ export function createBoot({ animate, onOpen, onClose }: BootOptions) {
     setText(system, describeClient(navigator.userAgent));
     void detectClient().then(value => write(system, value));
     setText($('#boot-network'), navigator.onLine ? 'interface up' : 'offline');
-    if (!navigator.onLine) { setText(ip, 'unavailable'); return; }
-    setText(ip, 'resolving');
-    timers.push(setTimeout(() => controller.abort(), IP_TIMEOUT_MS));
-    void sessionIP(controller.signal).catch(() => 'unavailable').then(value => write(ip, value));
+    setText(ip, navigator.onLine ? 'hidden' : 'unavailable');
+    reveal.hidden = !navigator.onLine;
   }
 
   function close() {
@@ -66,9 +80,12 @@ export function createBoot({ animate, onOpen, onClose }: BootOptions) {
     onClose();
   }
 
-  // Enter, Escape, or a tap anywhere continues.
+  reveal.addEventListener('click', event => { event.stopPropagation(); lookUpIP(); });
+
+  // Enter, Escape, or a tap anywhere else continues.
   screen.addEventListener('click', close);
   screen.addEventListener('keydown', event => {
+    if (event.target === reveal && event.key === 'Enter') return; // It presses the button.
     if (event.key === 'Enter' || event.key === 'Escape') { event.preventDefault(); close(); }
   });
 
