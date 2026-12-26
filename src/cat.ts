@@ -74,7 +74,10 @@ export function createCat(canvas: HTMLCanvasElement, { animate, colors, message 
     const small = canvas.clientWidth < 600;
     const width = Math.round((small ? 6 : 8) * ratio);
     const height = Math.round((small ? 10 : 13) * ratio);
-    const sheet = new OffscreenCanvas(width * 16, height * 6);
+    // Not an OffscreenCanvas: Safari before 16.4 has none, and would be left with no cat at all.
+    const sheet = document.createElement('canvas');
+    sheet.width = width * 16;
+    sheet.height = height * 6;
     const context = sheet.getContext('2d')!;
     context.font = `500 ${height * .74}px "Martian Mono", monospace`;
     context.textAlign = 'center';

@@ -334,7 +334,7 @@ function render() {
   // Only a record opened is worth remembering. Merely loading the page writes nothing.
   if (active && state.last !== activeKey()) { state.last = activeKey(); save(); } else showSaved();
   cat.show(!active);
-  if ($('#contents').matches(':popover-open')) $('#contents').hidePopover();
+  $('#contents').hidePopover?.(); // Does nothing when it is not open. Older browsers do not have it.
   workspace.scrollTop = 0;
 }
 /** Pick up what another tab saved, so that this one never writes older notes over it. */

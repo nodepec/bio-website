@@ -15,7 +15,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       # Pinned to commits, because a tag can be moved to other code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -28,3 +28,6 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build # type check, then the build Vercel makes
+      # In this job on purpose: main accepts only what passes the check named "test".
+      - run: npx playwright install --with-deps --only-shell chromium firefox webkit
+      - run: npx playwright test

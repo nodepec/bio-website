@@ -7,11 +7,13 @@
     "dev": "vite --host 127.0.0.1",
     "check": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:browsers": "vite build && playwright test",
     "build": "npm run check && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "start": "vite preview --port 3000"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "typescript": "7.0.2",
     "vite": "8.3.8"
   },
