@@ -15,7 +15,7 @@ const speculation: Connect.NextHandleFunction = (req, res, next) => {
   res.setHeader('Content-Type', 'application/speculationrules+json');
   res.end(readFileSync(new URL('public/speculation.json', import.meta.url)));
 };
-const precached = ['icon.svg', 'manifest.webmanifest'];
+const precached = ['icon.svg', 'manifest.webmanifest', 'recover.js'];
 
 export default defineConfig({
   // Unknown addresses are a 404, as they are on Vercel.
