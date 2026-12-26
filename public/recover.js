@@ -1,20 +1,28 @@
 /*
- * While a new version is being published, a page can arrive just after its own files were replaced.
+ * While a new version is being published, a page and its files can come from different versions.
  * It would stay without styles or scripts, so ask for the page again: at once, then after a pause.
  */
 (() => {
   const KEY = 'nodepec:retries';
   const pauses = [0, 1500, 4000];
-  let failed = false;
+  const missing = new Set();
   let tries;
   // Without storage there is no way to count, and a page must never reload forever.
   try { tries = Number(sessionStorage.getItem(KEY)); } catch { return; }
+  async function retry() {
+    // The browser may have kept a "not found" answer, and would give it again. Replace it first.
+    await Promise.allSettled([...missing].map(file => fetch(file, { cache: 'reload' })));
+    location.reload();
+  }
   addEventListener('error', ({ target }) => {
-    if (failed || !(target.src ?? target.href)?.includes('/assets/')) return;
-    failed = true;
-    if (tries >= pauses.length) return;
+    const file = target.src ?? target.href;
+    if (!file?.includes('/assets/')) return;
+    missing.add(file);
+    if (missing.size > 1) return;
+    // After the last try, stop. The visitor's own reload starts again.
+    if (tries >= pauses.length) { sessionStorage.removeItem(KEY); return; }
     sessionStorage.setItem(KEY, tries + 1);
-    setTimeout(() => location.reload(), pauses[tries]);
+    setTimeout(retry, pauses[tries]);
   }, true);
-  addEventListener('load', () => { if (!failed) sessionStorage.removeItem(KEY); });
+  addEventListener('load', () => { if (!missing.size) sessionStorage.removeItem(KEY); });
 })();
