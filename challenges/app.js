@@ -103,9 +103,22 @@ function renderOverview() {
 }
 
 /* Record reader */
+const contents = $('#contents');
+let closeContents = () => contents.hidePopover(); // Does nothing when it is not open.
+// Popovers came with Safari 17. Without them the list would always be open on a phone, so there it opens in a dialog.
+if (!('popover' in HTMLElement.prototype)) {
+  const dialog = build('dialog', { class: 'contents-dialog', 'aria-label': 'Records in this case' });
+  contents.removeAttribute('popover');
+  document.body.append(dialog);
+  $('.contents-open').addEventListener('click', () => { dialog.append(contents); dialog.showModal(); });
+  // The list fills the dialog, so a click on the dialog itself is a click beside the list.
+  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', () => $('#record').prepend(contents));
+  closeContents = () => dialog.close();
+}
 function renderContents() {
   const { file, chapter } = active;
-  $('#contents').replaceChildren(build('h2', {}, file.title), build('ol', {}, file.chapters.map(record => {
+  contents.replaceChildren(build('h2', {}, file.title), build('ol', {}, file.chapters.map(record => {
     const { number, label } = recordInfo(record);
     return build('li', {}, build('a', { href: linkTo(file, record), 'aria-current': record === chapter && 'page' },
       build('span', { class: 'marker', 'aria-hidden': 'true' }, String(number ?? '·')),
@@ -334,7 +347,7 @@ function render() {
   // Only a record opened is worth remembering. Merely loading the page writes nothing.
   if (active && state.last !== activeKey()) { state.last = activeKey(); save(); } else showSaved();
   cat.show(!active);
-  $('#contents').hidePopover?.(); // Does nothing when it is not open. Older browsers do not have it.
+  closeContents();
   workspace.scrollTop = 0;
 }
 /** Pick up what another tab saved, so that this one never writes older notes over it. */

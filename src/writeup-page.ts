@@ -1,32 +1,9 @@
-import { $, pageTransitions, preferences, setText, toast } from './dom.ts';
+import { setText, toast } from './dom.ts';
 import { registerWorker } from './offline.ts';
-import { isTheme } from './theme.ts';
+import { pageSettings } from './settings.ts';
 
 /** The writeups are complete without this. It adds the visitor's settings, the copy buttons and "open every step". */
-const root = document.documentElement;
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const toggle = $('#motion-toggle');
-let effects = true;
-
-function setEffects(value: boolean) {
-  effects = value;
-  root.dataset.motion = value ? 'on' : 'off';
-  setText($('span', toggle), value ? 'on' : 'off');
-  toggle.setAttribute('aria-pressed', String(value));
-}
-
-function restoreSettings() {
-  const theme = preferences.get('theme');
-  root.dataset.theme = isTheme(theme) ? theme : 'blue';
-  const saved = preferences.get('effects');
-  setEffects(saved ? saved === 'true' : !reducedMotion.matches);
-}
-
-toggle.addEventListener('click', () => { setEffects(!effects); preferences.set('effects', String(effects)); });
-reducedMotion.addEventListener('change', restoreSettings);
-window.addEventListener('pageshow', event => { if (event.persisted) restoreSettings(); });
-pageTransitions(() => effects);
-restoreSettings();
+pageSettings();
 
 document.addEventListener('click', async event => {
   const button = event.target instanceof Element ? event.target.closest('[data-copy]') : null;

@@ -40,5 +40,5 @@ test('the browser is asked to prerender The Challenges and the writeups, from a 
 });
 
 test('every page finishes its script before the first frame, so a view transition never shows an empty page', () => {
-  for (const page of ['index.html', 'challenges/index.html', 'writeups/index.html', 'writeups/pecan-coin-2022/index.html']) assert.match(renderPage(read(page)), /<script type="module" src="[^"]+" blocking="render"><\/script>/, page);
+  for (const page of ['index.html', '404.html', 'challenges/index.html', 'writeups/index.html', 'writeups/pecan-coin-2022/index.html']) assert.match(renderPage(read(page)), /<script type="module" src="[^"]+" blocking="render"><\/script>/, page);
 });

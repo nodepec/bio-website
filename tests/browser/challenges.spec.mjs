@@ -81,10 +81,10 @@ test('the notebook can be saved as a file', async ({ page }) => {
   expect(await readFile(await file.path(), 'utf8')).toContain('A building name.');
 });
 
-test('an older browser, without OffscreenCanvas and popovers, still gets the whole page', async ({ page }) => {
+test('an older browser, without OffscreenCanvas and popovers, gets the whole page and the list of records', async ({ page }) => {
   await page.addInitScript(() => {
     delete window.OffscreenCanvas;
-    delete HTMLElement.prototype.hidePopover;
+    for (const name of ['popover', 'showPopover', 'hidePopover', 'togglePopover']) delete HTMLElement.prototype[name];
     const { matches } = Element.prototype;
     Element.prototype.matches = function (selector) { if (selector.includes(':popover-open')) throw new SyntaxError(selector); return matches.call(this, selector); };
   });
@@ -93,6 +93,25 @@ test('an older browser, without OffscreenCanvas and popovers, still gets the who
   await page.goto(record);
   await expect(page.locator('#story')).not.toBeEmpty();
   await expect(page.locator('body')).not.toHaveClass(/starting/);
+  const button = page.locator('.contents-open');
+  const list = page.locator('#contents');
+  const narrow = await button.isVisible();
+  if (narrow) {
+    await expect(list, 'closed until it is asked for').toBeHidden();
+    await button.click();
+    await expect(list).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(list).toBeHidden();
+    await button.click();
+    await page.mouse.click(4, 4);
+    await expect(list, 'closed by a click beside it').toBeHidden();
+    await button.click();
+  }
+  await list.getByRole('link', { name: 'The Final Dump' }).click();
+  await expect(page.locator('#record-title')).toHaveText('The Final Dump');
+  await expect(list).toBeVisible({ visible: !narrow });
+  await expect(page.locator('.record > #contents'), 'back in its place').toHaveCount(1);
+  expect(await fitsTheScreen(page)).toBe(true);
 });
 
 test.describe('a browser that knows Trusted Types', () => {

@@ -1,2 +1,4 @@
 User-agent: *
 Disallow: /litter-box.txt
+
+Sitemap: https://www.l33t.ing/sitemap.xml

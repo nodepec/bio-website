@@ -65,6 +65,7 @@ const about = () => `
 const slots: Readonly<Record<string, () => string>> = {
   home, projects: work, about,
   cat: () => escape(cat),
+  'lost-cat': () => escape(cat.replace('welcome!', 'not here')),
   title: () => escape(site.title),
   description: () => escape(site.description),
   url: () => escape(site.url),

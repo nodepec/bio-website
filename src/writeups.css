@@ -2,12 +2,10 @@
 @layer reset, base, layout, pages, overlays, motion;
 
 @layer layout {
-  .app.gallery { grid-template: 'bar' var(--bar) 'work' minmax(0, 1fr) / minmax(0, 1fr); }
   .coin-panel { overflow: hidden; }
   .coin-scroll { flex: 1; min-height: 0; padding: 10px 22px 28px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--field-line) transparent; }
   /* Narrow, the coin is above the steps instead of beside them. */
   @media (max-width: 899px) { .coin-panel { display: none; } }
-  @media (max-width: 480px) { .effects { display: none; } }
   @media (scripting: none) { [data-copy] { display: none; } }
 }
 

@@ -1,4 +1,5 @@
-import { expect, test } from './site.mjs';
+import { writeups } from '../../src/writeups.ts';
+import { expect, fitsTheScreen, test } from './site.mjs';
 
 const pages = { '/': '#home', '/challenges/': '#cases .case', '/writeups/': '.coins a', '/writeups/pecan-coin-2022/': '.steps summary' };
 const started = async (page, path) => {
@@ -26,6 +27,34 @@ test.describe('without a network', () => {
     await page.waitForTimeout(500);
     expect(visits).toBe(4);
   });
+});
+
+test.describe('an address that leads nowhere', () => {
+  test.use({ expected: [/404/] });
+  for (const path of ['/nope', '/challenges/nope/', '/writeups/pecan-coin-1999/']) {
+    test(`${path} gets the site’s own page, which leads back`, async ({ page, returning }) => {
+      const answer = await page.goto(path);
+      expect(answer.status()).toBe(404);
+      await expect(page.locator('h1')).toHaveText('404');
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), 'has its styles').toBe('rgb(4, 6, 11)');
+      await expect(page.locator('html')).toHaveAttribute('data-motion', 'off');
+      expect(await fitsTheScreen(page)).toBe(true);
+      await page.getByRole('link', { name: 'Go to the home page' }).click();
+      await expect(page.locator('h1')).toHaveText('nodepec');
+    });
+  }
+});
+
+test('the sitemap names every page, by the address the page gives itself', async ({ request }) => {
+  const sitemap = await (await request.get('/sitemap.xml')).text();
+  const addresses = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
+  expect(addresses).toHaveLength(3 + writeups.length);
+  for (const address of addresses) {
+    const answer = await request.get(new URL(address).pathname);
+    expect(answer.status(), address).toBe(200);
+    expect(await answer.text()).toContain(`<link rel="canonical" href="${address}"`);
+  }
+  expect(await (await request.get('/robots.txt')).text()).toContain('Sitemap: https://www.l33t.ing/sitemap.xml');
 });
 
 test.describe('while a new version is being published', () => {

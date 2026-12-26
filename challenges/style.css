@@ -37,9 +37,11 @@
 
   /* A record: contents beside the story when there is room, in a pop-up list when there is not. */
   .record { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100%; }
-  .contents { max-height: min(560px, 80dvh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-  .contents[popover] { width: min(440px, calc(100vw - 24px)); padding: 0 0 8px; border: 1px solid var(--field-line); background: var(--field); color: #fff; }
-  .contents::backdrop { background: #04060bcc; }
+  .contents { max-height: min(560px, 80dvh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; width: min(440px, calc(100vw - 24px)); padding: 0 0 8px; border: 1px solid var(--field-line); background: var(--field); color: #fff; }
+  :is(.contents, .contents-dialog)::backdrop { background: #04060bcc; }
+  /* Where there are no popovers, the script moves the list into a dialog to open it. */
+  .contents-dialog { max-width: none; padding: 0; border: 0; background: none; }
+  @media not all and (min-width: 1250px) { .record > .contents:not([popover]) { display: none; } }
   .contents h2 { padding: 18px 20px 12px; font-size: 14px; }
   .contents a { display: grid; grid-template-columns: 2ch minmax(0, 1fr) auto; gap: 12px; padding: 9px 20px; line-height: 1.45; }
   .contents :is(.marker, small) { color: var(--field-muted); }
@@ -111,7 +113,7 @@
   @media (min-width: 1250px) {
     .record { grid-template-columns: 232px minmax(0, 1fr); }
     .contents-open { display: none; }
-    .contents[popover] { position: sticky; top: 0; display: block; width: auto; height: calc(100dvh - var(--bar)); max-height: none; margin: 0; padding-top: clamp(4px, 2.4cqi, 26px); border: 0; background: none; color: var(--ink); font-size: 13px; font-stretch: 80%; }
+    .contents { position: sticky; top: 0; display: block; width: auto; height: calc(100dvh - var(--bar)); max-height: none; margin: 0; padding-top: clamp(4px, 2.4cqi, 26px); border: 0; background: none; color: var(--ink); font-size: 13px; font-stretch: 80%; }
     .contents h2 { padding-inline: var(--edge) 12px; }
     .contents a { padding-inline: var(--edge) 12px; color: var(--muted); }
     .contents :is(.marker, small) { color: inherit; }
