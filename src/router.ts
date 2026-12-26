@@ -1,5 +1,5 @@
 import { isRoute, routes, type Route } from './commands.ts';
-import { $ } from './dom.ts';
+import { $, transition } from './dom.ts';
 
 interface NavigateOptions { push?: boolean; focus?: boolean }
 
@@ -33,7 +33,7 @@ export function createRouter(onChange: (route: Route) => void, animate: () => bo
     const first = !current;
     if (next !== current) {
       current = next;
-      if (!first && animate() && 'startViewTransition' in document) document.startViewTransition(() => show(next));
+      if (!first && animate() && 'startViewTransition' in document) transition(() => show(next));
       else show(next);
     }
     if (push && location.hash !== `#${next}`) history.pushState(null, '', `#${next}`);

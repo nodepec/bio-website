@@ -1,8 +1,8 @@
 import { createBoot } from './boot.ts';
 import { createCat } from './cat.ts';
-import { isTheme, themes, type Action, type Theme } from './commands.ts';
+import { isTheme, themes, type Action, type Route, type Theme } from './commands.ts';
 import { featured, links, projects, site } from './content.ts';
-import { $, preferences, setText, toast } from './dom.ts';
+import { $, pageTransitions, preferences, setText, toast, transition } from './dom.ts';
 import { createMatrix } from './effects.ts';
 import { puzzles } from './flags.ts';
 import { createDecoder } from './hero.ts';
@@ -29,19 +29,20 @@ const solved = new Set((preferences.get('flags') ?? '').split(',').filter(Boolea
 const showFlagCount = () => setText($('#flag-count'), `${solved.size}/${puzzles.length} flags`);
 
 const cat = createCat($<HTMLCanvasElement>('#cat'), { animate, colors: () => themeColors[theme] });
-const matrix = createMatrix($<HTMLCanvasElement>('#matrix-canvas'), undefined, () => ({ trail: themeColors[theme].accent, head: '#ffffff' }));
+const matrix = createMatrix($<HTMLCanvasElement>('#matrix-canvas'), () => cat.cover('matrix', false), () => ({ trail: themeColors[theme].accent, head: '#ffffff' }));
 const title = createDecoder($('h1'), animate);
 
+function applyTheme(value: Theme) {
+  theme = value;
+  root.dataset.theme = value;
+  cat.recolor();
+}
+
 function setTheme(value: Theme) {
-  const apply = () => {
-    theme = value;
-    root.dataset.theme = value;
-    preferences.set('theme', value);
-    cat.recolor();
-  };
+  preferences.set('theme', value);
   // A change of colours crossfades instead of snapping.
-  if (value !== theme && animate() && themeFade) document.startViewTransition({ update: apply, types: ['theme'] });
-  else apply();
+  if (value !== theme && animate() && themeFade) transition(() => applyTheme(value), 'theme');
+  else applyTheme(value);
 }
 
 function setEffects(value: boolean, persist = true) {
@@ -51,6 +52,14 @@ function setEffects(value: boolean, persist = true) {
   motionToggle.setAttribute('aria-pressed', String(value));
   if (persist) preferences.set('effects', String(value));
   cat.sync();
+}
+
+/** The visitor's saved choices, at once: on arrival, and on coming Back to a page that was kept while they changed. */
+function restoreSettings() {
+  const savedTheme = preferences.get('theme');
+  if (savedTheme && isTheme(savedTheme)) applyTheme(savedTheme);
+  const savedEffects = preferences.get('effects');
+  setEffects(savedEffects ? savedEffects === 'true' : !reducedMotion.matches, false);
 }
 
 const router = createRouter(route => {
@@ -75,7 +84,7 @@ function handle(action: Action) {
     case 'visit': visit(action.href); break;
     case 'boot': boot.show(); break;
     case 'pet': cat.pet(); break;
-    case 'matrix': if (!matrix.start()) toast('Canvas is not available in this browser.'); break;
+    case 'matrix': if (matrix.start()) cat.cover('matrix', true); else toast('Canvas is not available in this browser.'); break;
     case 'solve':
       solved.add(action.index);
       preferences.set('flags', [...solved].join());
@@ -86,7 +95,11 @@ function handle(action: Action) {
   }
 }
 
-const shell = createShell(() => ({ theme, effects, startedAt, solved, get }), handle);
+const shell = createShell(() => ({ theme, effects, startedAt, solved, get }), handle, covers => {
+  $('#workspace').inert = covers;
+  cat.cover('shell', covers);
+});
+const visitPage = (route: Route) => { shell.close(); router.navigate(route); };
 
 const boot = createBoot({
   animate,
@@ -96,9 +109,9 @@ const boot = createBoot({
 
 const needsArguments = new Set(['cd', 'cat', 'grep', 'head', 'tail', 'wc', 'base64', 'xxd', 'rot13', 'xor', 'rev', 'sha256sum', 'open', 'curl', 'submit', 'hint', 'echo', 'theme', 'effects']);
 const paletteItems: PaletteItem[] = [
-  { title: 'Home', detail: 'page', select: () => router.navigate('home') },
-  { title: 'Projects', detail: 'page', keywords: 'work writeups', select: () => router.navigate('projects') },
-  { title: 'About', detail: 'page', keywords: 'skills links contact', select: () => router.navigate('about') },
+  { title: 'Home', detail: 'page', select: () => visitPage('home') },
+  { title: 'Projects', detail: 'page', keywords: 'work writeups', select: () => visitPage('projects') },
+  { title: 'About', detail: 'page', keywords: 'skills links contact', select: () => visitPage('about') },
   ...[featured, ...projects].map(item => ({ title: item.name, detail: item.links[0]!.label.toLowerCase(), keywords: 'project', select: () => visit(item.links[0]!.href) })),
   ...links.map(link => ({ title: link.label, detail: link.detail, keywords: 'link', select: () => visit(link.href) })),
   ...themes.map(name => ({ title: `Theme: ${name}`, detail: 'colours', keywords: 'color', select: () => setTheme(name) })),
@@ -112,6 +125,8 @@ document.addEventListener('click', event => {
   const command = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-command]')?.dataset.command : undefined;
   if (command) { shell.run(command); if (keyboardFirst.matches) shell.focus(); }
 });
+// The bar stays in reach above the phone's shell, so choosing a page there puts the shell away.
+$('#tabs').addEventListener('click', () => shell.close());
 $('#palette-open').addEventListener('click', () => palette.open());
 motionToggle.addEventListener('click', () => setEffects(!effects));
 reducedMotion.addEventListener('change', () => { if (!preferences.get('effects')) setEffects(!reducedMotion.matches, false); });
@@ -132,10 +147,8 @@ document.addEventListener('keydown', event => {
 });
 window.addEventListener('offline', () => toast('You are offline. The site still works.'));
 
-// Moving between this page and The Challenges is a view transition, unless effects are off.
-for (const name of ['pageswap', 'pagereveal']) {
-  window.addEventListener(name, event => { if (!effects) (event as Event & { viewTransition?: ViewTransition | null }).viewTransition?.skipTransition(); });
-}
+pageTransitions(animate);
+window.addEventListener('pageshow', event => { if (event.persisted) restoreSettings(); });
 
 // A light that follows the pointer over the feature card. CSS does the drawing from two custom properties.
 const feature = document.querySelector<HTMLElement>('.feature');
@@ -152,10 +165,7 @@ tellTime();
 setInterval(tellTime, 5000);
 
 if (/Mac|iPhone|iPad/.test(navigator.userAgent)) $('#palette-open kbd').textContent = '⌘ k';
-const savedTheme = preferences.get('theme');
-if (savedTheme && isTheme(savedTheme)) setTheme(savedTheme);
-const savedEffects = preferences.get('effects');
-setEffects(savedEffects ? savedEffects === 'true' : effects, false);
+restoreSettings();
 showFlagCount();
 router.start();
 // Something to look at in the shell before the first command.

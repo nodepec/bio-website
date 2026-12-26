@@ -1,5 +1,5 @@
 import { createCat } from '../src/cat.ts';
-import { $, preferences, setText, toast } from '../src/dom.ts';
+import { $, pageTransitions, preferences, setText, toast } from '../src/dom.ts';
 import { themeColors } from '../src/theme.ts';
 import { cases } from './data.js';
 import { decode, methods } from './lib/ciphers.js';
@@ -20,6 +20,7 @@ let state = emptyState();
 let canSave = true;
 let active = null;
 let saveTimer;
+let dirty = false; // Typed, not saved yet.
 function load() {
   try { state = normaliseState(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')); } catch { canSave = false; }
 }
@@ -28,13 +29,14 @@ const activeKey = () => active && keyFor(active.file.id, active.chapter.id);
 
 function save() {
   clearTimeout(saveTimer);
+  dirty = false;
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); canSave = true; } catch { canSave = false; }
-  setText($('#note-status'), canSave ? 'saved in this browser' : 'can’t save here, export to keep');
+  showSaved();
 }
+function showSaved() { setText($('#note-status'), canSave ? 'saved in this browser' : 'can’t save here, export to keep'); }
 
 /* Colours and motion are the site's own settings, shared with the home page. */
-const theme = preferences.get('theme') ?? 'blue';
-root.dataset.theme = theme;
+let theme = 'blue';
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let effects = !reducedMotion.matches;
 // One in the top bar, and one at the foot of the case list for phones, where the bar has no room.
@@ -54,10 +56,16 @@ function setEffects(value) {
   }
   cat.sync();
 }
+function restoreSettings() {
+  theme = preferences.get('theme') ?? 'blue';
+  root.dataset.theme = theme;
+  cat.recolor();
+  const saved = preferences.get('effects');
+  setEffects(saved ? saved === 'true' : !reducedMotion.matches);
+}
 for (const button of effectsButtons) button.addEventListener('click', () => { setEffects(!effects); preferences.set('effects', String(effects)); });
 reducedMotion.addEventListener('change', () => { if (!preferences.get('effects')) setEffects(!reducedMotion.matches); });
-// Moving between this page and the home page is a view transition, unless effects are off.
-for (const name of ['pageswap', 'pagereveal']) window.addEventListener(name, event => { if (!effects) event.viewTransition?.skipTransition(); });
+pageTransitions(() => effects);
 
 async function copy(text, message) {
   try { await navigator.clipboard.writeText(text); toast(message); }
@@ -185,7 +193,18 @@ function selectPanel(name) {
     $(`#${id}-panel`).hidden = id !== name;
   }
 }
-function setOpen(open) { workbench.classList.toggle('open', open); }
+function setOpen(open) {
+  workbench.classList.toggle('open', open);
+  // As a sheet it covers the page, which then is out of reach and needs no drawing.
+  const covers = open && compact.matches;
+  workspace.inert = covers;
+  cat.cover('workbench', covers);
+}
+/** Put the sheet away and leave focus on the tab that opens it again. */
+function closeSheet() {
+  setOpen(false);
+  $('.bench-tabs [aria-selected="true"]').focus();
+}
 function openWorkbench(name) {
   selectPanel(name);
   setOpen(true);
@@ -200,10 +219,13 @@ $('.bench-tabs').addEventListener('keydown', event => {
   selectPanel(target);
   $(`#${target}-tab`).focus();
 });
-$('#workbench-close').addEventListener('click', () => { setOpen(false); $('#notes-tab').focus(); });
+$('#workbench-close').addEventListener('click', closeSheet);
+compact.addEventListener('change', () => setOpen(false));
+// The bar stays in reach above the sheet, and this page's own tab may lead to where the page already is.
+$('.tab[aria-current]').addEventListener('click', () => setOpen(false));
 document.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'j') { event.preventDefault(); openWorkbench('notes'); }
-  if (event.key === 'Escape' && compact.matches && workbench.classList.contains('open')) setOpen(false);
+  if (event.key === 'Escape' && compact.matches && workbench.classList.contains('open')) closeSheet();
 });
 
 function renderNotebook() {
@@ -220,11 +242,12 @@ function renderNotebook() {
 }
 notebook.addEventListener('input', () => {
   state.notes[activeKey()] = notebook.value.slice(0, 12000);
+  dirty = true;
   setText($('#note-status'), 'saving');
   clearTimeout(saveTimer);
   saveTimer = setTimeout(save, 300);
 });
-window.addEventListener('pagehide', save);
+window.addEventListener('pagehide', () => { if (dirty) save(); });
 
 $('#export-notes').addEventListener('click', () => {
   save();
@@ -278,32 +301,38 @@ $('#copy-output').addEventListener('click', () => {
 
 /* Pages */
 function render() {
-  if (notebook.value && active) save();
+  if (dirty) save();
   active = parseRoute(location.hash);
   $('#overview').hidden = Boolean(active);
   $('#record').hidden = !active;
   document.title = active ? `${recordInfo(active.chapter).title} / The Challenges` : 'The Challenges / nodepec';
-  if (active) { state.last = activeKey(); renderRecord(); } else renderOverview();
+  if (active) renderRecord(); else renderOverview();
   renderNotebook();
-  save();
+  // Only a record opened is worth remembering. Merely loading the page writes nothing.
+  if (active && state.last !== activeKey()) { state.last = activeKey(); save(); } else showSaved();
   cat.show(!active);
   if ($('#contents').matches(':popover-open')) $('#contents').hidePopover();
   workspace.scrollTop = 0;
 }
 /** Pick up what another tab saved, so that this one never writes older notes over it. */
 function refresh() {
+  const draft = dirty && active ? notebook.value : undefined;
   load();
+  // What is being typed here is newer than anything saved elsewhere.
+  if (draft !== undefined) state.notes[activeKey()] = draft;
   if (active) { renderContents(); renderHints(); renderReview(); } else renderOverview();
   renderNotebook();
 }
 window.addEventListener('storage', event => { if (event.key === STORAGE_KEY) refresh(); });
-window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
-window.addEventListener('hashchange', () => { render(); (active ? $('#reader') : workspace).focus({ preventScroll: true }); });
+// Coming Back to this page, or arriving on one the browser prepared early: catch up with what changed since.
+function catchUp() { restoreSettings(); refresh(); }
+window.addEventListener('pageshow', event => { if (event.persisted) catchUp(); });
+if (document.prerendering) document.addEventListener('prerenderingchange', catchUp, { once: true });
+window.addEventListener('hashchange', () => { setOpen(false); render(); (active ? $('#reader') : workspace).focus({ preventScroll: true }); });
 // The skip link must not count as a page.
 $('.skip-link').addEventListener('click', event => { event.preventDefault(); workspace.focus({ preventScroll: true }); });
 
-const savedEffects = preferences.get('effects');
-setEffects(savedEffects ? savedEffects === 'true' : effects);
+restoreSettings();
 chooseMethod();
 render();
 // Nothing to write about yet on the case list, so start with the tools.

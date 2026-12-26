@@ -8,14 +8,17 @@ const MAX_HISTORY = 100;
 
 type ShellState = Omit<Context, 'cwd' | 'now' | 'history'>;
 
-/** The prompt: history, completion, inline suggestions, and output built as text nodes (never HTML). */
-export function createShell(state: () => ShellState, onAction: (action: Action) => void) {
+/**
+ * The prompt: history, completion, inline suggestions, and output built as text nodes (never HTML).
+ * `onCover` hears when the shell starts or stops covering the page, which it does as a sheet on phones.
+ */
+export function createShell(state: () => ShellState, onAction: (action: Action) => void, onCover: (covers: boolean) => void) {
   const shell = $('#shell');
   const input = $<HTMLInputElement>('#command');
   const ghost = $('#ghost');
   const log = $('#shell-log');
   const prompt = $('#cwd');
-  const toggle = $('#shell-toggle');
+  const toggle = $<HTMLButtonElement>('#shell-toggle');
   // On phones the open shell is a sheet over the page, so it also closes.
   const compact = matchMedia('(max-width: 899px)');
   const history: string[] = [];
@@ -28,7 +31,21 @@ export function createShell(state: () => ShellState, onAction: (action: Action) 
   function setOpen(open: boolean) {
     shell.classList.toggle('open', open);
     toggle.setAttribute('aria-expanded', String(open));
+    onCover(open && compact.matches);
     if (open) log.scrollTop = log.scrollHeight;
+  }
+
+  /** Put the sheet away to show the page behind it. Beside the page, on wide screens, the shell stays as it is. */
+  function close() {
+    if (!compact.matches || !shell.classList.contains('open')) return;
+    if (document.activeElement instanceof HTMLElement && shell.contains(document.activeElement)) document.activeElement.blur();
+    setOpen(false);
+  }
+
+  /** On wide screens the shell is always open, so its title is only a title. */
+  function fit() {
+    toggle.disabled = !compact.matches;
+    setOpen(!compact.matches);
   }
 
   /** Plain text, with web addresses as links. */
@@ -79,6 +96,8 @@ export function createShell(state: () => ShellState, onAction: (action: Action) 
         : spans ? output => spans.forEach(span => appendSpan(output, span))
         : text ? output => appendText(output, text) : undefined, !!error);
     }
+    // Asked to open a page: show it. Changing folder also turns the page behind, but the visitor is still typing.
+    if (actions.some(action => action.type === 'navigate') && !actions.some(action => action.type === 'cwd')) close();
     for (const action of actions) {
       if (action.type === 'cwd') { cwd = action.path; setText(prompt, displayPath(cwd)); }
       else if (action.type === 'clear') clear();
@@ -147,12 +166,14 @@ export function createShell(state: () => ShellState, onAction: (action: Action) 
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { event.preventDefault(); recall(event.key === 'ArrowUp' ? -1 : 1); }
     else if (event.key === 'ArrowRight' && suggestion && atEnd) { event.preventDefault(); setInput(suggestion); }
     else if (event.key === 'Tab' && !event.shiftKey && input.value.trim()) { event.preventDefault(); completeWord(); }
-    else if (event.key === 'Escape') { setInput(''); input.blur(); if (compact.matches) setOpen(false); }
+    else if (event.key === 'Escape') { setInput(''); input.blur(); close(); }
     else if (control && event.key.toLowerCase() === 'l') { event.preventDefault(); clear(); }
     else if (event.ctrlKey && event.key.toLowerCase() === 'c' && input.selectionStart === input.selectionEnd) { print(`${input.value}^C`); setInput(''); }
   });
   toggle.addEventListener('click', () => setOpen(!shell.classList.contains('open')));
-  $('#shell-close').addEventListener('click', () => { setOpen(false); toggle.focus(); });
+  $('#shell-close').addEventListener('click', () => { close(); toggle.focus(); });
+  compact.addEventListener('change', fit);
+  fit();
 
-  return { run, focus() { input.focus({ preventScroll: true }); }, commands: commandList };
+  return { run, close, focus() { input.focus({ preventScroll: true }); }, commands: commandList };
 }

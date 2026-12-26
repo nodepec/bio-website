@@ -26,7 +26,7 @@ test('colours parse as hex, and nothing else is trusted', () => {
 
 test('the browser is asked to prerender The Challenges, from a rules file served as such', () => {
   const rules = JSON.parse(read('public/speculation.json'));
-  assert.deepEqual(rules.prerender.map(rule => rule.where.href_matches), ['/challenges/']);
+  assert.deepEqual(rules.prerender.map(rule => rule.where.selector_matches), ["a[href='/challenges/']"], 'links to the page itself, not to its records');
   const { headers } = JSON.parse(read('vercel.json'));
   const site = headers.find(rule => rule.source === '/(.*)').headers.find(({ key }) => key === 'Speculation-Rules');
   assert.equal(site.value, '"/speculation.json"');

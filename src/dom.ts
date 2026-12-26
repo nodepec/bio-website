@@ -28,6 +28,22 @@ export const preferences = {
   },
 };
 
+/** Make a change as a view transition. A transition that gets skipped still makes its change, so that is not an error. */
+export function transition(update: () => void, type?: string) {
+  void (type ? document.startViewTransition({ update, types: [type] }) : document.startViewTransition(update)).ready.catch(() => {});
+}
+
+/** Moving between this site's pages is a view transition, unless effects are off. */
+export function pageTransitions(allowed: () => boolean) {
+  for (const name of ['pageswap', 'pagereveal']) {
+    window.addEventListener(name, event => {
+      const { viewTransition } = event as Event & { viewTransition?: ViewTransition | null };
+      viewTransition?.ready.catch(() => {});
+      if (!allowed()) viewTransition?.skipTransition();
+    });
+  }
+}
+
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 export function toast(message: string) {
   const element = $('#toast');
