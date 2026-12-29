@@ -1,25 +1,22 @@
 /* The writeups. Colours and the top bar are the site's own, and what is read comes from reader.css. */
 @layer reset, base, layout, pages, overlays, motion;
 
-@layer layout {
-  .coin-panel { overflow: hidden; }
-  .coin-scroll { flex: 1; min-height: 0; padding: 10px 22px 28px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--field-line) transparent; }
-  /* Narrow, the coin is above the steps instead of beside them. */
-  @media (max-width: 899px) { .coin-panel { display: none; } }
-  @media (scripting: none) { [data-copy] { display: none; } }
-}
 
 @layer pages {
-  .tagline a { text-decoration: underline 1px; text-underline-offset: 5px; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
-  .tagline a:hover { text-decoration-color: currentColor; }
-  .colophon { padding-top: 14px; color: var(--muted); font-size: 12px; }
+  .colophon { padding-top: 14px; color: var(--muted); font-size: .75rem; }
+
+  /* From one coin to another */
+  .years ul { display: flex; flex-wrap: wrap; gap: 0 4px; margin-right: -8px; }
+  .years a { display: flex; align-items: center; min-height: 32px; padding-inline: 8px; color: var(--muted); }
+  .years a:hover { color: var(--ink); }
+  .years [aria-current] { color: var(--ink); box-shadow: inset 0 -2px var(--accent); }
 
   /* A coin turns once when it is pointed at. */
   .coin { display: block; width: 100%; height: auto; aspect-ratio: 1; margin-inline: auto; }
   /* A plain coin until the picture is there, or in its place when it can't be. */
-  img.coin { background: radial-gradient(closest-side, color-mix(in srgb, var(--ground) 28%, var(--field)) 76%, var(--field-line) 77% 98%, transparent 99%); font-size: 12px; text-align: center; }
-  .blank { display: grid; place-content: center; border-radius: 50%; border: clamp(18px, 2.4cqi, 30px) solid var(--field-line); background: color-mix(in srgb, var(--ground) 28%, var(--field)); color: var(--field-muted); font-size: 12px; text-align: center; }
-  .blank strong { color: #fff; font-size: 24px; letter-spacing: -.04em; }
+  img.coin { background: radial-gradient(closest-side, color-mix(in srgb, var(--ground) 28%, var(--field)) 76%, var(--field-line) 77% 98%, transparent 99%); font-size: .75rem; text-align: center; }
+  .blank { display: grid; place-content: center; border-radius: 50%; border: clamp(18px, 2.4cqi, 30px) solid var(--field-line); background: color-mix(in srgb, var(--ground) 28%, var(--field)); color: var(--field-muted); font-size: .75rem; text-align: center; }
+  .blank strong { color: #fff; font-size: 1.5rem; letter-spacing: -.04em; }
   .coin-2022 { view-transition-name: coin-2022; }
   .coin-2023 { view-transition-name: coin-2023; }
   .coin-2024 { view-transition-name: coin-2024; }
@@ -28,13 +25,13 @@
   /* All of them */
   .gallery-head { padding: clamp(20px, 4cqi, 44px) var(--edge) clamp(20px, 3.4cqi, 40px); }
   .gallery-head .tagline { margin: 0; }
-  .gallery-head h1 { margin: 14px 0 18px; font-size: clamp(38px, 8.2cqi, 92px); }
+  .gallery-head h1 { margin: 14px 0 18px; font-size: clamp(2.375rem, 8.2cqi, 5.75rem); }
   .gallery-head .lead { max-width: 62ch; margin-bottom: 0; }
   .coins { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 36px clamp(18px, 2.6cqi, 40px); padding: clamp(24px, 4cqi, 52px) var(--edge); background: var(--field); color: #fff; }
   .coins a { display: block; perspective: 900px; }
   .coins a:focus-visible { outline-color: #fff; outline-offset: 10px; }
-  .coins h2 { margin-top: 18px; font-size: clamp(20px, 2.4cqi, 28px); font-weight: 700; letter-spacing: -.04em; }
-  .coins p { margin-top: 4px; color: var(--field-muted); font-size: 13px; line-height: 1.6; text-wrap: pretty; }
+  .coins h2 { margin-top: 18px; font-size: clamp(1.25rem, 2.4cqi, 1.75rem); font-weight: 700; letter-spacing: -.04em; }
+  .coins p { margin-top: 4px; color: var(--field-muted); font-size: .8125rem; line-height: 1.6; text-wrap: pretty; }
   .coins a:hover p { color: #fff; }
   .coins a:hover h2 { text-decoration: underline 2px; text-underline-offset: 6px; }
   .gallery .colophon { padding: 18px var(--edge) 28px; }
@@ -42,7 +39,6 @@
   @container workspace (max-width: 640px) { .coins { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 18px; } }
 
   /* The coin beside or above the steps */
-  .coin-panel .shell-bar span + span { color: var(--field-muted); }
   .coin-panel .coin { max-width: 380px; }
   .coin-panel .blank { max-width: 260px; }
   .coin-here { margin: 0 0 30px; padding: 24px clamp(16px, 2.6cqi, 26px) 8px; background: var(--field); color: #fff; }
@@ -51,28 +47,33 @@
   .coin-here > details { margin-top: 18px; border-top: 1px solid var(--field-line); }
   .coin-here .inscriptions { margin: 4px 0 16px; }
   @media (min-width: 900px) and (scripting: enabled) { .coin-here { display: none; } }
-  .inscriptions { display: grid; gap: 14px; margin-top: 24px; font-size: 13px; }
-  .inscriptions dt { display: flex; align-items: center; justify-content: space-between; gap: 14px; color: var(--field-muted); font-size: 12px; }
+  .inscriptions { display: grid; gap: 14px; margin-top: 24px; font-size: .8125rem; }
+  .inscriptions dt { display: flex; align-items: center; justify-content: space-between; gap: 14px; color: var(--field-muted); font-size: .75rem; }
   .inscriptions pre { padding: 9px 14px; border: 1px solid var(--field-line); background: color-mix(in srgb, var(--ground) 28%, var(--field)); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
   .inscriptions button { min-height: 32px; color: inherit; text-decoration: underline 1px; text-underline-offset: 4px; }
   .inscriptions button:hover { color: #fff; }
-  .coin-panel :focus-visible, .coin-here :focus-visible { outline-color: #fff; }
+  .coin-here :focus-visible { outline-color: #fff; }
+  .coin-panel .on-page { margin-top: 30px; }
 
   /* The steps, closed until they are asked for */
   .writeup .reader h1 { margin-bottom: 14px; }
   .writeup .lead { max-width: 60ch; margin-bottom: clamp(22px, 3.4cqi, 34px); }
   summary { display: flex; align-items: center; gap: 14px; min-height: 58px; cursor: pointer; list-style: none; }
   summary::-webkit-details-marker { display: none; }
-  summary::after { content: '+'; margin-left: auto; color: var(--accent); font-size: 20px; font-weight: 400; }
+  summary::after { content: '+'; margin-left: auto; color: var(--accent); font-size: 1.25rem; font-weight: 400; }
   [open] > summary::after { content: '−'; }
   .coin-here summary { min-height: 48px; }
   .coin-here summary::after { color: #fff; }
   .steps-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 20px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
-  .steps-head h2 { font-size: 16px; }
+  .steps-head h2 { font-size: 1rem; }
   .open-all { min-height: 44px; color: var(--accent); text-decoration: underline 1px; text-underline-offset: 5px; }
   .open-all:hover { color: var(--ink); }
   .steps li, .python { border-bottom: 1px solid var(--line); }
-  .steps h3, :is(.prize, .python) > summary { font-size: clamp(17px, 2.2cqi, 20px); font-weight: 600; letter-spacing: -.03em; }
+  /* Arriving by a link to one part: the part is marked, and stays closed. */
+  .steps li, .prize, .python { scroll-margin-top: 14px; }
+  .steps li:target .number, .python:target > summary { color: var(--ink); text-decoration: underline 2px var(--accent); text-underline-offset: 6px; }
+  .prize:target { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .steps h3, :is(.prize, .python) > summary { font-size: clamp(1.0625rem, 2.2cqi, 1.25rem); font-weight: 600; letter-spacing: -.03em; }
   .steps summary:hover h3, .python > summary:hover { color: var(--accent); }
   .number { min-width: 1.2ch; color: var(--accent); }
   :is(.steps, .python) .story { padding-bottom: 26px; }
@@ -80,7 +81,7 @@
   .writeup .story > .exhibit:first-child { margin-top: 6px; }
   .writeup .exhibit:has(+ .exhibit) { margin-bottom: 0; }
   .writeup .exhibit + .exhibit { margin-top: 3px; }
-  .python .exhibit pre { font-size: 13px; font-weight: 400; }
+  .python .exhibit pre { font-size: .8125rem; font-weight: 400; }
 
   .prize { margin-top: 28px; background: var(--solid); color: #fff; }
   .prize > summary { padding-inline: clamp(16px, 2.6cqi, 26px); }
@@ -90,7 +91,7 @@
   .prize .story { padding-bottom: 22px; }
   .prize .story > p { margin: 0; padding: 4px clamp(16px, 2.6cqi, 26px) 0; }
   .prize .story > .exhibit { margin-block: 0; background: none; }
-  .prize .exhibit:last-of-type pre { font-size: clamp(18px, 3cqi, 26px); font-weight: 700; line-height: 1.35; letter-spacing: -.02em; }
+  .prize .exhibit:last-of-type pre { font-size: clamp(1.125rem, 3cqi, 1.625rem); font-weight: 700; line-height: 1.35; letter-spacing: -.02em; }
   .writeup .turn { margin-top: 34px; }
 }
 

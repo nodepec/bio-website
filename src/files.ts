@@ -1,5 +1,5 @@
 import { encode, type Bytes } from './bytes.ts';
-import { cat, featured, links, profile, projects, site, skills } from './content.ts';
+import { allProjects, cat, links, linksOf, profile, site, skills, type Project } from './content.ts';
 import { puzzles } from './flags.ts';
 
 /** A small read-only filesystem built from the site's content. */
@@ -13,8 +13,8 @@ const file = (text: string): FileNode => ({ kind: 'file', data: encode(text.ends
 // Maps, so untrusted names like "__proto__" can never resolve through a prototype.
 const dir = (entries: Record<string, Node>): DirNode => ({ kind: 'dir', entries: new Map(Object.entries(entries)) });
 
-const projectFile = (item: { name: string; summary: string; links: readonly { label: string; href: string }[] }) =>
-  file(`# ${item.name}\n\n${item.summary}\n\n${item.links.map(link => `${link.label}: ${new URL(link.href, site.url).href}`).join('\n')}`);
+const projectFile = (item: Project) =>
+  file(`# ${item.name}\n\n${item.summary}\n\n${linksOf(item).map(link => `${link.label}: ${new URL(link.href, site.url).href}`).join('\n')}`);
 
 const root = dir({
   '.cat': file(cat),
@@ -29,7 +29,7 @@ Chain them    cat file | base64 -d`),
   }),
   'about.md': file(`# ${site.title}\n${profile.tagline}\n\n${profile.about.join('\n\n')}\n\n${profile.method.join(' > ')}`),
   'links.txt': file(links.map(link => `${link.label.padEnd(9)}${link.href}`).join('\n')),
-  'projects': dir(Object.fromEntries([featured, ...projects].map(item => [`${item.slug}.md`, projectFile(item)]))),
+  'projects': dir(Object.fromEntries(allProjects.map(item => [`${item.slug}.md`, projectFile(item)]))),
   'skills.json': file(JSON.stringify(Object.fromEntries(skills.map(({ group, items }) =>
     [group.toLowerCase(), items.map(item => item.learning ? `${item.name} (learning)` : item.name)])), null, 2)),
 });

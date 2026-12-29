@@ -1,20 +1,16 @@
 import { decode, encode, fromBase64, fromHex, fromHexDump, hexDump, rotate, sha256, toBase64, toHex, xor, type Bytes } from './bytes.ts';
-import { cat as asciiCat, featured, links, profile, projects, site } from './content.ts';
+import { allProjects, cat as asciiCat, links, linksOf, profile, site } from './content.ts';
 import { displayPath, expand, HOME, lookup, pathMatches, resolvePath, type DirNode } from './files.ts';
 import { check, puzzles } from './flags.ts';
-import { isTheme } from './theme.ts';
 
 export const routes = ['home', 'projects', 'about'] as const;
 export type Route = typeof routes[number];
-export const themes = ['blue', 'cobalt', 'ice'] as const;
-export type Theme = typeof themes[number];
 
 export const isRoute = (value: string): value is Route => (routes as readonly string[]).includes(value);
 
 export type Action =
   | { type: 'navigate'; route: Route }
   | { type: 'cwd'; path: string }
-  | { type: 'theme'; theme: Theme }
   | { type: 'effects'; enabled: boolean }
   | { type: 'visit'; href: string }
   | { type: 'solve'; index: number }
@@ -27,7 +23,6 @@ export interface Result { bytes: Bytes; spans?: Span[]; error?: string; actions:
 
 export interface Context {
   cwd: string;
-  theme: Theme;
   effects: boolean;
   startedAt: number;
   now: number;
@@ -118,8 +113,11 @@ function tree(node: DirNode, folder: string, all: boolean, indent = ''): Span[] 
   });
 }
 
+/** What `open` knows by name, besides the three pages of the home page: the other two pages, each project, each link. */
 const destinations: ReadonlyMap<string, string> = new Map([
-  ...[featured, ...projects].map(item => [item.slug, item.links[0]!.href] as const),
+  ['challenges', '/challenges/'],
+  ['writeups', '/writeups/'],
+  ...allProjects.map(item => [item.slug, linksOf(item)[0]!.href] as const),
   ...links.map(link => [link.label.toLowerCase(), link.href] as const),
 ]);
 
@@ -214,16 +212,12 @@ const commands: ReadonlyMap<string, Command> = new Map(Object.entries({
   } },
   whoami: { group: 'site', usage: 'whoami', about: 'who this is', run: () => ({ text: `${site.title}\n${profile.tagline}\nPerth, Australia. learning + building` }) },
   neofetch: { group: 'site', usage: 'neofetch', about: 'session overview', run({ context }) {
-    const facts = ['nodepec@l33t.ing', '', `shell    browser, sandboxed`, `theme    ${context.theme}`, `uptime   ${formatUptime(context.now - context.startedAt)}`, `flags    ${context.solved.size}/${puzzles.length}`];
+    const facts = ['nodepec@l33t.ing', '', `shell    browser, sandboxed`, `effects  ${context.effects ? 'on' : 'off'}`, `uptime   ${formatUptime(context.now - context.startedAt)}`, `flags    ${context.solved.size}/${puzzles.length}`];
     return { text: [asciiCat, '', ...facts].join('\n') };
   } },
   date: { group: 'site', usage: 'date', about: 'the time in Perth', run: ({ context }) => ({ text: perthDate.format(context.now) }) },
   uptime: { group: 'site', usage: 'uptime', about: 'time since you arrived', run: ({ context }) => ({ text: formatUptime(context.now - context.startedAt) }) },
-  theme: { group: 'site', usage: `theme <${themes.join(' | ')}>`, about: 'change the colours', complete: themes, run({ args: [name, ...extra], context }) {
-    if (!name) return { text: `${context.theme}. Available: ${themes.join(', ')}` };
-    return !extra.length && isTheme(name) ? { text: `theme set to ${name}`, actions: [{ type: 'theme', theme: name }] } : usage('theme');
-  } },
-  effects: { group: 'site', usage: 'effects <on | off>', about: 'turn motion on or off', complete: ['on', 'off'], run({ args: [state, ...extra], context }) {
+  effects: { group: 'site', usage: 'effects <on | off>', about: 'turn animations on or off', complete: ['on', 'off'], run({ args: [state, ...extra], context }) {
     if (!state) return { text: `effects are ${context.effects ? 'on' : 'off'}` };
     if (extra.length || (state !== 'on' && state !== 'off')) return usage('effects');
     return { text: `effects ${state}`, actions: [{ type: 'effects', enabled: state === 'on' }] };

@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { check, puzzles } from '../src/flags.ts';
 import { cases } from '../challenges/data.js';
-import { featured } from '../src/content.ts';
+import { caseStudies } from '../src/case-studies.ts';
+import { allProjects, featured, linksOf, picks } from '../src/content.ts';
 import { renderPage } from '../src/render.ts';
+import { barOf, exists, files, idsOf, render } from './fixtures/pages.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
@@ -31,9 +33,7 @@ test('The Challenges is part of this site, and its summary matches the real case
   const page = renderPage(read('challenges/index.html'));
   assert.doesNotMatch(page, /slot:/);
   assert.match(page, /rel="canonical" href="https:\/\/www\.l33t\.ing\/challenges\/"/);
-  const bar = html => [...html.matchAll(/<a class="tab"[^>]*>(\w+)<\/a>/g)].map(match => match[1]);
-  assert.deepEqual(bar(page), ['home', 'projects', 'about', 'challenges']);
-  assert.deepEqual(bar(home), bar(page), 'both pages share one top bar');
+  assert.deepEqual(barOf(home).names, barOf(page).names, 'both pages share one top bar');
   const ids = [...page.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]);
   assert.equal(new Set(ids).size, ids.length, 'ids are unique');
 });
@@ -43,7 +43,7 @@ test('the page for a wrong address is complete, shares the top bar and stays out
   assert.doesNotMatch(html, /slot:|undefined|canonical|welcome/);
   assert.match(html, /<meta name="robots" content="noindex" \/>/);
   assert.match(html, /not here/);
-  assert.deepEqual([...html.matchAll(/<a class="tab"[^>]*>(\w+)<\/a>/g)].map(match => match[1]), ['home', 'projects', 'about', 'challenges']);
+  assert.deepEqual(barOf(html).marked, [], 'it belongs to no section');
   // It is shown at any address, so everything it points to starts from the top of the site.
   for (const [, target] of html.matchAll(/\s(?:href|src)="([^"]*)"/g)) assert.match(target, /^[/#]/);
 });
@@ -56,7 +56,7 @@ test('the share images and the phone icon exist, in the size their pages say', (
     return [file.readUInt16BE(at + 7), file.readUInt16BE(at + 5)];
   };
   const seen = new Set();
-  for (const page of ['index.html', 'challenges/index.html', 'writeups/index.html', 'writeups/pecan-coin-2022/index.html']) {
+  for (const page of ['index.html', 'challenges/index.html', 'writeups/index.html', 'writeups/pecan-coin-2022/index.html', 'projects/website/index.html']) {
     const html = renderPage(read(page));
     const meta = name => html.match(new RegExp(`property="og:image${name}" content="([^"]+)"`))[1];
     const image = new URL(meta(''));
@@ -93,4 +93,137 @@ test('the content policy allows this site only', () => {
 
 test('no answer is kept for long, because a missing file would be too', () => {
   for (const { headers } of JSON.parse(read('vercel.json')).headers) assert.ok(headers.every(({ key }) => key.toLowerCase() !== 'cache-control'));
+});
+
+const sections = ['home', 'projects', 'about', 'challenges', 'writeups'];
+const placeOf = file => file === '404.html' ? [] : file === 'index.html' ? [['home', 'tab']]
+  : [[file.split('/')[0], file.split('/').length === 2 ? 'page' : 'true']];
+
+test('every page has the same five names in its top bar, and marks where it is', () => {
+  for (const file of files) {
+    const { bar, names, links, marked } = barOf(render(file));
+    assert.deepEqual(names, sections, file);
+    // The section's own front page is "this page". A page inside a section marks the section it is in.
+    assert.deepEqual(marked, placeOf(file), file);
+    for (const id of ['nav-toggle', 'site-nav', 'motion-toggle']) assert.equal(bar.split(`id="${id}"`).length, 2, `${file} has one #${id}`);
+    assert.match(bar, /<button class="menu" id="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">/, file);
+    assert.match(bar, /<button class="effects" id="motion-toggle" type="button" aria-pressed="true"/, file);
+    for (const { name, attributes } of links) {
+      // Only the home page changes in place, and only for its own three views. Everything else is an ordinary link.
+      const tab = file === 'index.html' && sections.indexOf(name) < 3;
+      assert.equal(/role="tab"/.test(attributes), tab, `${file}: ${name}`);
+      const [, href] = /href="([^"]+)"/.exec(attributes);
+      assert.equal(href, tab ? `#${name}` : file === 'challenges/index.html' && name === 'challenges' ? '#/' : { home: '/#home', projects: '/#projects', about: '/#about', challenges: '/challenges/', writeups: '/writeups/' }[name], `${file}: ${name}`);
+    }
+    assert.equal(/role="tablist"/.test(bar), file === 'index.html', file);
+  }
+});
+
+test('nothing on any page leads nowhere', () => {
+  for (const file of files) {
+    const html = render(file);
+    const ids = new Set(idsOf(html));
+    assert.equal(ids.size, idsOf(html).length, `${file}: ids are unique`);
+    for (const [, href] of html.matchAll(/<a [^>]*href="([^"]+)"/g)) {
+      if (/^https:\/\//.test(href)) continue;
+      // The Challenges keeps its place after "#/", and the home page takes the names of its views.
+      if (href.startsWith('#')) assert.ok(href.startsWith('#/') || ids.has(href.slice(1)), `${file}: ${href}`);
+      else assert.ok(href.startsWith('/') && exists(href), `${file}: ${href}`);
+      const [, fragment] = href.split('#');
+      if (href.startsWith('/#')) assert.ok(new Set(idsOf(render('index.html'))).has(fragment), `${file}: ${href}`);
+    }
+    for (const [tag] of html.matchAll(/<a [^>]*href="https:[^>]*>/g)) assert.match(tag, /target="_blank" rel="noopener noreferrer"/, `${file}: ${tag}`);
+    for (const [tag] of html.matchAll(/<img [^>]*>/g)) assert.match(tag, /(?=.*\swidth="\d+")(?=.*\sheight="\d+")(?=.*\salt="[^"]*")/, `${file}: a picture keeps its place while it loads`);
+  }
+});
+
+test('every page says what it is, once, under its own address', () => {
+  const seen = { title: new Map(), description: new Map(), canonical: new Map() };
+  for (const file of files.filter(name => name !== '404.html')) {
+    const html = render(file);
+    const found = { title: /<title>([^<]+)<\/title>/.exec(html)?.[1], description: /<meta name="description" content="([^"]+)"/.exec(html)?.[1], canonical: /<link rel="canonical" href="([^"]+)"/.exec(html)?.[1] };
+    for (const [name, value] of Object.entries(found)) {
+      assert.ok(value, `${file} has a ${name}`);
+      assert.equal(seen[name].get(value), undefined, `${file} shares its ${name} with ${seen[name].get(value)}`);
+      seen[name].set(value, file);
+    }
+    assert.equal(found.canonical, `https://www.l33t.ing/${file.replace(/index\.html$/, '')}`, file);
+    assert.ok(found.description.length <= 200, `${file}: the description fits a search result`);
+    // The Challenges has two views, each with its heading, and shows one of them at a time.
+    assert.equal(html.split('<h1').length - 1, file === 'challenges/index.html' ? 2 : 1, `${file} has one main heading`);
+  }
+});
+
+test('the home page leads to the projects, The Challenges and the writeups', () => {
+  const home = render('index.html');
+  const hero = home.slice(home.indexOf('class="hero'), home.indexOf('class="picks'));
+  assert.deepEqual([...hero.matchAll(/<a class="(?:button[^"]*|text-link)" href="([^"]+)"[^>]*>([^<]+)</g)].map(([, href, label]) => [label, href]),
+    [['View projects', '#projects'], ['Play The Challenges', '/challenges/'], ['Read the writeups', '/writeups/']]);
+  const cards = home.slice(home.indexOf('class="picks'), home.indexOf('id="projects"'));
+  for (const { project, href } of picks) {
+    assert.ok(cards.includes(`href="${href}"`) && cards.includes(project.name), project.slug);
+    assert.ok(exists(href), href);
+    assert.ok(!cards.includes(project.summary), `${project.slug}: the long text stays on the projects page`);
+  }
+});
+
+test('each project says what its links are for, and the ones with more to say have a page', () => {
+  const list = render('index.html');
+  for (const item of allProjects) {
+    const links = linksOf(item);
+    assert.equal(links.at(-1).kind, 'source', item.slug);
+    assert.equal(new Set(links.map(link => link.label)).size, links.length, `${item.slug}: no two links read the same`);
+    for (const { href } of links) assert.ok(list.includes(`href="${href}"`), `${item.slug}: ${href}`);
+    assert.equal(files.includes(`projects/${item.slug}/index.html`), Boolean(item.about), item.slug);
+    assert.equal(item.slug in caseStudies, Boolean(item.about), item.slug);
+  }
+  assert.throws(() => renderPage('<!--slot:project-pecan-solutions-->'), /Unknown template slot/);
+});
+
+test('a project page is whole: where it is, what it links to, and sections with addresses', () => {
+  for (const item of allProjects.filter(project => project.about)) {
+    const html = render(`projects/${item.slug}/index.html`);
+    const study = caseStudies[item.slug];
+    // The page about this site names a marker in its text, so only a real one counts.
+    assert.doesNotMatch(html, /<!--slot:|%slot:|undefined|\[object/, item.slug);
+    // In a tag, that is. One page shows a line of HTML as text.
+    for (const [tag] of html.matchAll(/<[a-z][^>]*>/g)) assert.doesNotMatch(tag, /\sstyle=|\son\w+=/, 'the content policy refuses these');
+    assert.ok(html.includes(`<title>${item.name} / projects / nodepec</title>`), item.slug);
+    assert.match(html, /<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="\/#projects">projects<\/a><\/li><li><span aria-current="page">[^<]+<\/span><\/li><\/ol><\/nav>/, item.slug);
+    // The thing itself is the button. The page never links to itself as "about it".
+    const actions = /<p class="actions">(.*?)<\/p>/s.exec(html)[1];
+    const expected = linksOf(item).filter(link => link.kind !== 'about');
+    assert.deepEqual([...actions.matchAll(/href="([^"]+)"/g)].map(match => match[1]), expected.map(link => link.href), item.slug);
+    assert.match(actions, /^<a class="button/, item.slug);
+    assert.ok(study.sections.length >= 2, item.slug);
+    for (const { id, title } of study.sections) {
+      assert.ok(html.includes(`<section id="${id}" aria-labelledby="${id}-title">`), `${item.slug}: ${id}`);
+      assert.ok(html.includes(`<h2 id="${id}-title"><a href="#${id}">`), `${item.slug}: ${title} links to itself`);
+      assert.equal(html.split(`<a href="#${id}">`).length, 4, `${item.slug}: ${id} is in the heading and both lists of the page`);
+    }
+  }
+});
+
+test('the case study of this site covers what it set out to, with links into the repository', () => {
+  const { sections } = caseStudies.website;
+  assert.deepEqual(sections.map(section => section.id), ['purpose', 'pieces', 'decisions', 'fallbacks', 'build', 'source']);
+  const sources = sections.flatMap(section => section.body).filter(part => typeof part === 'object' && 'links' in part).flatMap(part => part.links);
+  assert.ok(sources.length >= 5);
+  for (const { href } of sources) {
+    // A link into this repository names a file that is here.
+    const [, path] = /^https:\/\/github\.com\/nodepec\/bio-website\/(?:blob|tree)\/main\/(.+)$/.exec(href) ?? [];
+    if (path) assert.ok(existsSync(new URL(path, root)), href);
+  }
+});
+
+test('the pictures of the projects exist, in the size their pages say, and none is left over', () => {
+  const shots = Object.values(caseStudies).flatMap(study => [study.shot, ...study.sections.flatMap(section => section.body).filter(part => typeof part === 'object' && 'shot' in part).map(part => part.shot)]).filter(Boolean);
+  for (const { file: name, width, height, alt, caption } of shots) {
+    const file = readFileSync(new URL(`src/shots/${name}.webp`, root));
+    assert.equal(file.toString('latin1', 8, 16), 'WEBPVP8X', name);
+    assert.deepEqual([file.readUIntLE(24, 3) + 1, file.readUIntLE(27, 3) + 1], [width, height], name);
+    assert.ok(file.length < 120_000, `${name} is ${file.length} bytes`);
+    assert.ok(alt.length > 20 && caption, name);
+  }
+  assert.deepEqual(readdirSync(new URL('src/shots/', root)).sort(), shots.map(shot => `${shot.file}.webp`).sort());
 });

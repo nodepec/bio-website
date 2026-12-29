@@ -9,7 +9,7 @@ const open = (page, name) => page.getByRole('tab', { name }).click();
 
 test('the home page leads to the cases, and a case to its records', async ({ page, returning }) => {
   await page.goto('/');
-  await page.getByRole('link', { name: 'Play The Challenges' }).click();
+  await page.getByRole('link', { name: 'Play The Challenges', exact: true }).click();
   await expect(page.locator('#cases .case')).toHaveCount(cases.length);
   expect(await fitsTheScreen(page)).toBe(true);
   await page.getByRole('link', { name: first.title, exact: true }).click();

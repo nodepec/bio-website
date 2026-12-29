@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="blue">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <script src="/recover.js"></script>
@@ -28,26 +28,16 @@
   <a class="skip-link" href="#workspace">Skip to content</a>
 
   <div class="app" id="app">
-    <header class="bar">
-      <div class="tabs">
-        <nav class="tabs" id="tabs" role="tablist" aria-label="Pages">
-          <a class="tab" id="tab-home" href="#home" role="tab" aria-controls="home" aria-selected="true">home</a>
-          <a class="tab" id="tab-projects" href="#projects" role="tab" aria-controls="projects" aria-selected="false" tabindex="-1">projects</a>
-          <a class="tab" id="tab-about" href="#about" role="tab" aria-controls="about" aria-selected="false" tabindex="-1">about</a>
-        </nav>
-        <a class="tab" href="/challenges/">challenges</a>
-      </div>
-      <div class="bar-tools">
-        <button id="motion-toggle" type="button" aria-pressed="true">effects <span id="motion-label">on</span></button>
-        <button id="palette-open" type="button" aria-label="Open command palette" aria-keyshortcuts="Control+K Meta+K"><kbd>ctrl k</kbd><span class="touch-label">menu</span></button>
-      </div>
-    </header>
+    <!--slot:bar-home-->
 
     <main class="workspace" id="workspace" tabindex="-1">
-      <section class="view home" id="home" role="tabpanel" aria-labelledby="tab-home">
-        <canvas class="cat" id="cat" aria-hidden="true"></canvas>
-        <pre class="ascii cat-fallback" role="img" aria-label="ASCII cat saying welcome"><!--slot:cat--></pre>
-        <!--slot:home-->
+      <section class="view front" id="home" role="tabpanel" aria-labelledby="tab-home">
+        <div class="home">
+          <canvas class="cat" id="cat" aria-hidden="true"></canvas>
+          <pre class="ascii cat-fallback" role="img" aria-label="ASCII cat saying welcome"><!--slot:cat--></pre>
+          <!--slot:home-->
+        </div>
+        <!--slot:picks-->
       </section>
       <section class="view page" id="projects" role="tabpanel" aria-labelledby="tab-projects">
         <!--slot:projects-->
@@ -62,7 +52,7 @@
         <button class="shell-toggle" id="shell-toggle" type="button" aria-expanded="false" aria-controls="shell-log">shell</button>
         <span class="shell-bar-tools">
           <button id="flag-count" type="button" data-command="flags" aria-label="Flags found">0/4 flags</button>
-          <button class="shell-close" id="shell-close" type="button">close</button>
+          <button class="shell-close" id="shell-close" type="button" aria-label="Close the shell">close</button>
         </span>
       </header>
       <div class="shell-log" id="shell-log" role="log" aria-label="Shell output" tabindex="0">
@@ -104,7 +94,7 @@
       <input id="palette-search" type="search" placeholder="Go to a page, link or command" autocomplete="off" spellcheck="false"
         role="combobox" aria-label="Search pages, links and commands" aria-expanded="true" aria-autocomplete="list" aria-controls="palette-results" />
       <ul id="palette-results" role="listbox" aria-label="Results"></ul>
-      <p id="palette-empty" hidden>Nothing matches. Try a page name or “theme”.</p>
+      <p id="palette-empty" hidden>Nothing matches. Try a page name or “help”.</p>
     </div>
   </dialog>
 

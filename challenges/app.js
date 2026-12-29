@@ -1,12 +1,12 @@
 import { createCat } from '../src/cat.ts';
-import { $, pageTransitions, preferences, setText, toast } from '../src/dom.ts';
+import { $, setText, toast } from '../src/dom.ts';
+import { createMotion } from '../src/motion.ts';
+import { createNav } from '../src/nav.ts';
 import { registerWorker } from '../src/offline.ts';
-import { isTheme, themeColors } from '../src/theme.ts';
 import { cases } from './data.js';
 import { decode, methods } from './lib/ciphers.js';
 import { STORAGE_KEY, emptyState, normaliseState, parseRoute, keyFor, notebookMarkdown, recordInfo, navigationTitle } from './lib/workspace.js';
 
-const root = document.documentElement;
 const workspace = $('#workspace');
 const workbench = $('#workbench');
 const notebook = $('#notebook');
@@ -47,38 +47,15 @@ function save() {
 }
 function showSaved() { setText($('#note-status'), canSave ? 'saved in this browser' : 'can’t save here, export to keep'); }
 
-/* Colours and motion are the site's own settings, shared with the home page. */
-let theme = 'blue';
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let effects = !reducedMotion.matches;
-// One in the top bar, and one at the foot of the case list for phones, where the bar has no room.
-const effectsButtons = document.querySelectorAll('.effects');
+/* Effects on or off is the site's own setting, shared with every other page. So is the menu in the top bar. */
+const motion = createMotion();
+createNav();
 const cat = createCat($('#cat'), {
-  animate: () => effects,
-  colors: () => themeColors[theme],
+  animate: () => motion.on,
   message: `${cases.map(file => `${file.title}. ${file.subtitle}`).join('  //  ').toLowerCase()}  //  `,
 });
 
-function setEffects(value) {
-  effects = value;
-  root.dataset.motion = value ? 'on' : 'off';
-  for (const button of effectsButtons) {
-    setText(button.querySelector('span'), value ? 'on' : 'off');
-    button.setAttribute('aria-pressed', String(value));
-  }
-  cat.sync();
-}
-function restoreSettings() {
-  const saved = preferences.get('theme');
-  theme = isTheme(saved) ? saved : 'blue';
-  root.dataset.theme = theme;
-  cat.recolor();
-  const savedEffects = preferences.get('effects');
-  setEffects(savedEffects ? savedEffects === 'true' : !reducedMotion.matches);
-}
-for (const button of effectsButtons) button.addEventListener('click', () => { setEffects(!effects); preferences.set('effects', String(effects)); });
-reducedMotion.addEventListener('change', () => { if (!preferences.get('effects')) setEffects(!reducedMotion.matches); });
-pageTransitions(() => effects);
+motion.onChange(() => cat.sync());
 
 async function copy(text, message) {
   try { await navigator.clipboard.writeText(text); toast(message); }
@@ -361,14 +338,13 @@ function refresh() {
 }
 window.addEventListener('storage', event => { if (event.key === STORAGE_KEY) refresh(); });
 // Coming Back to this page, or arriving on one the browser prepared early: catch up with what changed since.
-function catchUp() { restoreSettings(); refresh(); }
+function catchUp() { motion.restore(); refresh(); }
 window.addEventListener('pageshow', event => { if (event.persisted) catchUp(); });
 if (document.prerendering) document.addEventListener('prerenderingchange', catchUp, { once: true });
 window.addEventListener('hashchange', () => { setOpen(false); render(); (active ? $('#reader') : workspace).focus({ preventScroll: true }); });
 // The skip link must not count as a page.
 $('.skip-link').addEventListener('click', event => { event.preventDefault(); workspace.focus({ preventScroll: true }); });
 
-restoreSettings();
 chooseMethod();
 render();
 // Nothing to write about yet on the case list, so start with the tools.

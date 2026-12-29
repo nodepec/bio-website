@@ -1,5 +1,7 @@
-import { cat, featured, links, profile, projects, site, skills } from './content.ts';
+import { aboutPage, cat, featured, links, linksOf, picks, profile, projects, site, skills, type Project } from './content.ts';
 import { anchor, escape } from './html.ts';
+import { bar, homeBar } from './page.ts';
+import { projectLink, projectPages } from './render-projects.ts';
 import { writeupPages } from './render-writeups.ts';
 
 /* Build-time HTML for the pages, so the site is complete without JavaScript. */
@@ -10,10 +12,30 @@ const home = () => `
     <p class="tagline">${escape(profile.tagline)}</p>
     <p class="lead">${escape(profile.intro)}</p>
     <div class="actions">
-      ${anchor({ ...featured.links[0]!, label: `Play ${featured.name}` }, 'button')}
-      ${links.map(link => anchor(link, 'text-link')).join('')}
+      <a class="button" href="#projects">View projects</a>
+      ${anchor({ href: featured.open!.href, label: `Play ${featured.name}` }, 'button quiet')}
+      <a class="text-link" href="/writeups/">Read the writeups</a>
     </div>
   </div>`;
+
+/** A short way in to a few things, under the name. Each says what it is and no more: the projects page has the rest. */
+const selected = () => `
+  <section class="picks" aria-labelledby="picks-title">
+    <div class="picks-head">
+      <h2 id="picks-title">Selected work</h2>
+      <p>${links.map(link => anchor(link, 'text-link out', 'opens in a new tab')).join('')}</p>
+    </div>
+    <ul>
+      ${picks.map(({ label, project, href }) => `<li><a href="${href}"><span class="kind">${escape(label)}</span><strong>${escape(project.name)}</strong><span class="brief">${escape(project.brief)}</span></a></li>`).join('\n      ')}
+    </ul>
+  </section>`;
+
+/** The project's name leads to the most there is to read about it. */
+const titleOf = (item: Project) => {
+  const href = item.about ? aboutPage(item) : item.open?.href;
+  return href ? `<a href="${href}">${escape(item.name)}</a>` : escape(item.name);
+};
+const linkRow = (item: Project, first = 'text-link') => linksOf(item).map((link, index) => projectLink(link, item.name, index ? 'text-link' : first)).join('');
 
 const work = () => `
   <h2 class="view-title">Stuff I’ve made</h2>
@@ -21,7 +43,7 @@ const work = () => `
     <div class="feature-copy">
       <h3>${escape(featured.name)}</h3>
       <p>${escape(featured.summary)}</p>
-      <div class="actions">${anchor(featured.links[0]!, 'button invert')}${anchor(featured.links[1]!, 'text-link', featured.name)}</div>
+      <div class="actions">${linkRow(featured, 'button invert')}</div>
     </div>
     <dl class="cases">
       ${featured.cases.map(item => `<div>
@@ -32,10 +54,10 @@ const work = () => `
   </article>
   <ul class="projects">
     ${projects.map(item => `<li>
-      <h3>${escape(item.name)}</h3>
+      <h3>${titleOf(item)}</h3>
       <p>${escape(item.summary)}</p>
       <span class="made">${escape(item.made)}</span>
-      <span class="project-links">${item.links.map(link => anchor(link, 'text-link', item.name)).join('')}</span>
+      <span class="project-links">${linkRow(item)}</span>
     </li>`).join('')}
   </ul>`;
 
@@ -59,17 +81,21 @@ const about = () => `
   </section>
   <section class="elsewhere" aria-labelledby="elsewhere-title">
     <h3 id="elsewhere-title">Elsewhere</h3>
-    ${links.map(link => `<a href="${escape(link.href)}" target="_blank" rel="noopener noreferrer"><strong>${escape(link.label)}</strong><span>${escape(link.detail)}</span></a>`).join('')}
+    ${links.map(link => `<a href="${escape(link.href)}" target="_blank" rel="noopener noreferrer"><strong>${escape(link.label)}</strong><span>${escape(link.detail)}<span class="sr-only">, opens in a new tab</span></span></a>`).join('')}
   </section>`;
 
 const slots: Readonly<Record<string, () => string>> = {
-  home, projects: work, about,
+  home, picks: selected, projects: work, about,
+  'bar-home': homeBar,
+  'bar-challenges': () => bar({ current: 'challenges', own: '#/' }),
+  'bar-lost': () => bar({ here: 'not found' }),
   cat: () => escape(cat),
   'lost-cat': () => escape(cat.replace('welcome!', 'not here')),
   title: () => escape(site.title),
   description: () => escape(site.description),
   url: () => escape(site.url),
   ...writeupPages,
+  ...projectPages,
 };
 
 /** Fill `<!--slot:name-->` and `%slot:name%` markers. An unknown name is a typo, so fail the build. */

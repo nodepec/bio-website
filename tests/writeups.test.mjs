@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDecipheriv, createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
-import { projects } from '../src/content.ts';
+import { linksOf, projects } from '../src/content.ts';
 import { renderPage } from '../src/render.ts';
 import { writeups } from '../src/writeups.ts';
+import { barOf, idsOf } from './fixtures/pages.mjs';
 
 const root = new URL('../', import.meta.url);
 const pageOf = slug => renderPage(readFileSync(new URL(`writeups/${slug ? `${slug}/` : ''}index.html`, root), 'utf8'));
@@ -15,7 +16,8 @@ test('every writeup has a page, and the list and the projects lead to it', () =>
   assert.deepEqual(folders.sort(), writeups.map(item => item.slug).sort());
   const list = pageOf('');
   for (const { slug } of writeups) assert.ok(list.includes(`href="/writeups/${slug}/"`), slug);
-  assert.equal(projects.find(item => item.slug === 'pecan-solutions').links[0].href, '/writeups/');
+  assert.deepEqual(linksOf(projects.find(item => item.slug === 'pecan-solutions')).map(link => link.kind), ['open', 'source']);
+  assert.equal(linksOf(projects.find(item => item.slug === 'pecan-solutions'))[0].href, '/writeups/');
 });
 
 test('the pages are complete, share the top bar and isolate new tabs', () => {
@@ -23,7 +25,7 @@ test('the pages are complete, share the top bar and isolate new tabs', () => {
     const html = pageOf(slug);
     assert.doesNotMatch(html, /slot:|undefined|\[object/, slug);
     assert.ok(html.includes(`<link rel="canonical" href="https://www.l33t.ing/writeups/${slug ? `${slug}/` : ''}" />`), slug);
-    assert.deepEqual([...html.matchAll(/<a class="tab"[^>]*>(\w+)<\/a>/g)].map(match => match[1]), ['home', 'projects', 'about', 'challenges']);
+    assert.deepEqual(barOf(html).marked, [['writeups', slug ? 'true' : 'page']], slug);
     const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]);
     assert.equal(new Set(ids).size, ids.length, `${slug}: ids are unique`);
     for (const [tag] of html.matchAll(/<a [^>]*target="_blank"[^>]*>/g)) assert.match(tag, /rel="noopener noreferrer"/);
@@ -140,4 +142,21 @@ test('2026: AES, then a trail of hashes', () => {
   const last = `${Buffer.from(key).toString('hex')}${Buffer.from(vector).toString('hex')}20/07/2026`;
   assert.equal(found('Key, vector and date'), last);
   assert.ok(item.prize.text.endsWith(`=${md5(last).toString('hex')}`));
+});
+
+test('a writeup says where it is, leads to the others, and gives each part an address', () => {
+  for (const item of writeups) {
+    const html = pageOf(item.slug);
+    assert.ok(html.includes(`<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/writeups/">writeups</a></li><li><span aria-current="page">${item.name}</span></li></ol></nav>`), item.slug);
+    const [years] = /<nav class="years"[^>]*>.*?<\/nav>/s.exec(html);
+    assert.deepEqual([...years.matchAll(/href="([^"]+)"( aria-current="page")?/g)].map(([, href, here]) => [href, Boolean(here)]), writeups.map(other => [`/writeups/${other.slug}/`, other === item]), item.slug);
+    const ids = idsOf(html);
+    assert.deepEqual(ids.filter(id => id.startsWith('step-')), item.steps.map((_, index) => `step-${index + 1}`), item.slug);
+    const [list] = /<nav class="on-page"[^>]*>.*?<\/nav>/s.exec(html);
+    const targets = [...list.matchAll(/href="#([^"]+)"/g)].map(match => match[1]);
+    assert.deepEqual(targets, [...item.steps.map((_, index) => `step-${index + 1}`), 'prize', ...(ids.includes('python') ? ['python'] : [])], item.slug);
+    for (const id of targets) assert.ok(ids.includes(id), `${item.slug}: #${id}`);
+    // The list names the parts, as the closed steps do, and nothing that is inside them.
+    assert.deepEqual([...list.matchAll(/<a [^>]*>([^<]+)<\/a>/g)].map(match => text(match[1])).slice(0, item.steps.length), item.steps.map(step => step.title), item.slug);
+  }
 });
