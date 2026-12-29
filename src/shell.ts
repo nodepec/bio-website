@@ -1,6 +1,6 @@
 import { decode } from './bytes.ts';
 import { commandList, complete, execute, type Action, type Context, type Span } from './commands.ts';
-import { $, setText } from './dom.ts';
+import { $, preferences, setText } from './dom.ts';
 import { displayPath, HOME } from './files.ts';
 
 const MAX_ENTRIES = 60;
@@ -11,9 +11,15 @@ type ShellState = Omit<Context, 'cwd' | 'now' | 'history'>;
 /**
  * The prompt: history, completion, inline suggestions, and output built as text nodes (never HTML).
  * `onCover` hears when the shell starts or stops covering the page, which it does as a sheet on phones.
+ *
+ * Beside the page, on wide screens, the shell can be put away so the page has the whole window. That is only
+ * hidden, never emptied, so what was typed and printed is there when it comes back. The choice is remembered,
+ * and it is a wide-screen choice: the sheet on phones opens and closes as it always did.
  */
 export function createShell(state: () => ShellState, onAction: (action: Action) => void, onCover: (covers: boolean) => void) {
+  const app = $('#app');
   const shell = $('#shell');
+  const reopen = $<HTMLButtonElement>('#shell-show');
   const input = $<HTMLInputElement>('#command');
   const ghost = $('#ghost');
   const log = $('#shell-log');
@@ -27,6 +33,7 @@ export function createShell(state: () => ShellState, onAction: (action: Action) 
   let draft = '';
   let suggestion = '';
   let queue = Promise.resolve();
+  let away = preferences.get('shell') === 'away';
 
   function setOpen(open: boolean) {
     shell.classList.toggle('open', open);
@@ -42,10 +49,27 @@ export function createShell(state: () => ShellState, onAction: (action: Action) 
     setOpen(false);
   }
 
-  /** On wide screens the shell is always open, so its title is only a title. */
+  /** On wide screens the shell is open unless it was put away, and its title is only a title. */
   function fit() {
-    toggle.disabled = !compact.matches;
-    setOpen(!compact.matches);
+    const beside = !compact.matches;
+    toggle.disabled = beside;
+    app.classList.toggle('focus', beside && away);
+    reopen.hidden = !(beside && away);
+    setOpen(beside && !away);
+  }
+
+  /** Put the shell away, or bring it back, on wide screens. */
+  function setAway(value: boolean) {
+    if (compact.matches || value === away) return;
+    away = value;
+    preferences.set('shell', value ? 'away' : 'beside');
+    fit();
+  }
+
+  /** The prompt, ready to type in. Brings the shell back first if it was put away. */
+  function focus() {
+    setAway(false);
+    input.focus({ preventScroll: true });
   }
 
   /** Plain text, with web addresses as links. */
@@ -113,6 +137,8 @@ export function createShell(state: () => ShellState, onAction: (action: Action) 
       if (history.length > MAX_HISTORY) history.shift();
       cursor = history.length;
       draft = '';
+      // Output nobody can see is no use, so a command brings the shell back.
+      setAway(false);
       setOpen(true);
     }
     // Commands may be asynchronous, so they take turns.
@@ -171,9 +197,14 @@ export function createShell(state: () => ShellState, onAction: (action: Action) 
     else if (event.ctrlKey && event.key.toLowerCase() === 'c' && input.selectionStart === input.selectionEnd) { print(`${input.value}^C`); setInput(''); }
   });
   toggle.addEventListener('click', () => setOpen(!shell.classList.contains('open')));
-  $('#shell-close').addEventListener('click', () => { close(); toggle.focus(); });
+  // One button for both: it closes the sheet on a phone, and puts the shell away beside the page.
+  $('#shell-close').addEventListener('click', () => {
+    if (compact.matches) { close(); toggle.focus(); }
+    else { setAway(true); reopen.focus(); }
+  });
+  reopen.addEventListener('click', focus);
   compact.addEventListener('change', fit);
   fit();
 
-  return { run, close, focus() { input.focus({ preventScroll: true }); }, commands: commandList };
+  return { run, close, focus, setAway, get away() { return away && !compact.matches; }, commands: commandList };
 }

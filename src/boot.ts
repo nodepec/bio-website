@@ -15,6 +15,7 @@ export function createBoot({ animate, onOpen, onClose }: BootOptions) {
   const ip = $('#boot-ip');
   const reveal = $('#boot-reveal');
   const system = $('#boot-system');
+  const enter = $<HTMLButtonElement>('#boot-enter');
   let generation = 0;
   let open = false;
   let timers: ReturnType<typeof setTimeout>[] = [];
@@ -38,7 +39,7 @@ export function createBoot({ animate, onOpen, onClose }: BootOptions) {
     const write = writer();
     const controller = request = new AbortController();
     reveal.hidden = true;
-    screen.focus({ preventScroll: true }); // Enter continues again.
+    enter.focus({ preventScroll: true }); // Enter continues again.
     setText(ip, 'resolving');
     timers.push(setTimeout(() => controller.abort(), IP_TIMEOUT_MS));
     void sessionIP(controller.signal).catch(() => 'unavailable').then(value => write(ip, value));
@@ -53,7 +54,8 @@ export function createBoot({ animate, onOpen, onClose }: BootOptions) {
     screen.classList.remove('leaving');
     screen.hidden = false;
     app.inert = true;
-    screen.focus({ preventScroll: true });
+    // On the button that continues, so that Enter and Space both do, and it is plain where the keyboard is.
+    enter.focus({ preventScroll: true });
 
     const stagger = animate();
     rows.forEach((row, index) => {

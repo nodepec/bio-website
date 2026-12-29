@@ -2,8 +2,11 @@ import { test as base, expect } from '@playwright/test';
 
 export { expect };
 
-/** Remarks that some engines report as errors, about features they skip without harm. */
-const remarks = [/interactive-widget/, /Skipped ViewTransition/];
+/**
+ * Remarks that some engines report as errors, about features they skip without harm. The last is Firefox, which asks for
+ * the icon again after each page and reports the request as failed when the page is left before it is answered.
+ */
+const remarks = [/interactive-widget/, /Skipped ViewTransition/, /Failed to load .*\/icon\.svg.*A ServiceWorker intercepted the request/];
 
 /** Every test fails on an error in the page, even when what it looks at still works. */
 export const test = base.extend({
@@ -38,3 +41,15 @@ export async function run(page, command) {
 }
 
 export const fitsTheScreen = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+/** Choose a name in the top bar, through the menu where the bar is too narrow to show the names. */
+export async function choose(page, name) {
+  const menu = page.locator('#nav-toggle');
+  if (await menu.isVisible() && await menu.getAttribute('aria-expanded') === 'false') await menu.click();
+  await page.locator('#site-nav a.tab', { hasText: new RegExp(`^${name}$`) }).click();
+}
+
+/** On a small screen the shell is a sheet that has to be opened first. Beside the page it is already there. */
+export async function openShell(page) {
+  if (await page.locator('#shell-toggle').isEnabled() && !await page.locator('#shell').evaluate(shell => shell.classList.contains('open'))) await page.locator('#shell-toggle').click();
+}

@@ -11,7 +11,10 @@ export const routeFromHash = (hash: string): Route | undefined => {
   return isRoute(name) ? name : moved.get(name);
 };
 
-/** Hash-based pages following the ARIA tabs pattern (roving tabindex, arrows, Home/End). */
+/**
+ * Hash-based pages following the ARIA tabs pattern (roving tabindex, arrows, Home/End).
+ * The other names in the top bar are plain links to pages of their own, and stay out of this.
+ */
 export function createRouter(onChange: (route: Route) => void, animate: () => boolean) {
   const workspace = $('#workspace');
   const tabs = routes.map(name => $<HTMLAnchorElement>(`#tab-${name}`));
@@ -46,7 +49,10 @@ export function createRouter(onChange: (route: Route) => void, animate: () => bo
   $('#tabs').addEventListener('keydown', event => {
     const at = routes.indexOf(current ?? 'home');
     const last = routes.length - 1;
-    const moves: Record<string, number> = { ArrowRight: at === last ? 0 : at + 1, ArrowLeft: at === 0 ? last : at - 1, Home: 0, End: last };
+    const next = at === last ? 0 : at + 1;
+    const previous = at === 0 ? last : at - 1;
+    // Up and down as well: folded into the menu, the tabs are a column.
+    const moves: Record<string, number> = { ArrowRight: next, ArrowDown: next, ArrowLeft: previous, ArrowUp: previous, Home: 0, End: last };
     const target = moves[event.key];
     if (target === undefined) return;
     event.preventDefault();
@@ -58,6 +64,16 @@ export function createRouter(onChange: (route: Route) => void, animate: () => bo
     event.preventDefault();
     navigate(routes[index]!);
   }));
+
+  // A link in the page to one of these pages, such as "View projects", changes page the same way.
+  workspace.addEventListener('click', event => {
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="#"]') : null;
+    const route = link ? routeFromHash(link.hash) : undefined;
+    if (!route || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    navigate(route);
+    workspace.focus({ preventScroll: true });
+  });
 
   // Back and forward, and hand-edited URLs.
   window.addEventListener('popstate', sync);

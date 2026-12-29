@@ -20,19 +20,24 @@ npm start        # serve dist/ on port 3000 with the production headers
 
 Everything the site says is in [`src/content.ts`](src/content.ts): the intro, projects, skills and links. The build renders it into the HTML, and the shell serves the same data as files, so one edit updates both.
 
+A project marked `about: true` gets a page at `/projects/<slug>/`. What that page says is in [`src/case-studies.ts`](src/case-studies.ts), and a folder in `projects/` names it. Its pictures are in `src/shots/`. `node scripts/shots.mjs` takes them again from the built site and from the projects' demo pages.
+
 ## What is in it
 
-- **Three pages:** home, projects, about. They work without JavaScript, and links to the older pages (`#skills`, `#links` and so on) still land in the right place.
+- **Five places, one top bar:** home, projects and about are three views of the first page. The Challenges and the writeups are pages of their own. Every page gets its bar from [`src/page.ts`](src/page.ts), marks where the visitor is, and folds the names into a menu where they do not fit. The pages work without JavaScript, and links to the older pages (`#skills`, `#links` and so on) still land in the right place.
+- **[Project pages](src/case-studies.ts):** a page about each project with something to say, at `/projects/<slug>/`: what it is, how it is put together, and where to look in its source. Plain HTML, with a link to every section.
 - **[The Challenges](challenges/):** a second page at `/challenges/`, with its own case files, notebook and cipher tools. Notes and progress save in the visitor's browser and are never sent anywhere. The stories are in [`challenges/data.js`](challenges/data.js); a test compares every clue, ciphertext and hint with the originals.
-- **[Writeups](src/writeups.ts):** how the puzzles on the Pecan+ coins were solved, at `/writeups/` and a page for each coin. They are plain HTML that works without JavaScript. Every step stays closed until it is opened. A test works each answer out again from what is on the coin.
+- **[Writeups](src/writeups.ts):** how the puzzles on the Pecan+ coins were solved, at `/writeups/` and a page for each coin. They are plain HTML that works without JavaScript. Every step stays closed until it is opened, has an address of its own, and opens for printing. A test works each answer out again from what is on the coin.
 - **Lost visitors:** an address that leads nowhere gets [`404.html`](404.html), with the cat and the way back. The build lists every real page in `sitemap.xml`.
 - **The cat:** one WebGL 2 shader, no libraries. It watches the pointer, blinks, and the cursor decrypts the text it passes over. It draws only while visible. Without WebGL 2 the ASCII cat takes over.
 - **The shell:** a read-only filesystem, pipes, `*` patterns, Tab completion, inline suggestions and history. `help` lists everything. Decoding tools include `base64`, `xxd`, `rot13`, `xor`, `rev` and `sha256sum`. Input is parsed as text and never evaluated.
 - **Four flags** hidden around the site. Start with `ls -a`. Only SHA-256 digests are in this repository, in [`src/flags.ts`](src/flags.ts).
+- **Room to read:** on a wide screen the shell's `close` puts it away and the page takes the whole window. `/` or `open shell` brings it back with its history, output and half-typed line. The choice is remembered, and never applies to the phone's sheet.
 - **Keys:** `/` focuses the shell, `Ctrl K` opens the command palette, arrow keys move between tabs.
-- **Motion:** starts from the visitor's reduced-motion setting. The effects button overrides it and is remembered. With effects on, the name decodes out of hex on arrival, moving between the home page and The Challenges is a cross-document view transition, a theme change crossfades, lists rise into place as they scroll (scroll-driven animations), and a light follows the pointer over the feature card. All of it is CSS, apart from the decode.
+- **One look:** dark, with one blue. The two colours the shader paints with are in [`src/colors.ts`](src/colors.ts), and a test keeps them equal to the stylesheet.
+- **Motion:** starts from the visitor's reduced-motion setting. The effects button is in the bar of every page, overrides that setting and is remembered. The `effects` command is the same switch. With effects on, the name decodes out of hex on arrival, moving between the home page and The Challenges is a cross-document view transition, lists rise into place as they scroll (scroll-driven animations), and a light follows the pointer over the feature card. All of it is CSS, apart from the decode.
 - **Phones:** the shell and the workbench open as a full-height sheet, so the on-screen keyboard shrinks the sheet and nothing else.
-- **Speed:** on browsers that support speculation rules, `/challenges/` and the writeups prerender while a link to them is hovered, so they open at once. The rules are in [`public/speculation.json`](public/speculation.json), named by a header in `vercel.json`.
+- **Speed:** on browsers that support speculation rules, `/challenges/`, the writeups and the project pages prerender while a link to them is hovered, so they open at once. The rules are in [`public/speculation.json`](public/speculation.json), named by a header in `vercel.json`.
 - **Offline:** a small service worker saves the built files. Pages come from the network first, so visitors always open the published version, and from the saved copy when the network is down or slow.
 
 ## Hosting
@@ -46,14 +51,18 @@ On a plain static host everything else still works and the boot screen shows the
 | Path | Purpose |
 |---|---|
 | `src/content.ts`, `src/render.ts` | the words, and the HTML built from them |
+| `src/page.ts`, `src/html.ts` | the top bar, breadcrumbs and document that every page shares |
+| `src/nav.ts`, `src/motion.ts` | the bar's menu and the effects setting, on every page |
+| `src/case-studies.ts`, `src/render-projects.ts`, `src/projects.css`, `src/shots/` | the project pages. A file in `projects/` only names its page |
+| `scripts/shots.mjs` | takes the pictures of the projects |
 | `src/commands.ts`, `src/files.ts`, `src/bytes.ts`, `src/flags.ts` | shell engine, no DOM |
 | `challenges/` | The Challenges: page, styles, stories and cipher tools |
 | `src/writeups.ts`, `src/render-writeups.ts`, `src/writeups.css` | the writeups, and the pages built from them. A file in `writeups/` only names its page |
 | `404.html`, `src/not-found.ts` | the page for a wrong address |
-| `src/settings.ts` | the visitor's theme and effects, on the writeups and the 404 page |
-| `src/reader.css` | reading styles, shared by The Challenges and the writeups |
+| `src/reader.css` | reading styles, shared by The Challenges, the writeups and the project pages |
+| `src/reading-page.ts` | the small script of the writeups and the project pages: copy buttons, opening every step, printing |
 | `src/shell.ts`, `src/palette.ts`, `src/router.ts`, `src/boot.ts` | interface |
-| `src/cat.ts`, `src/cat.frag`, `src/effects.ts` | the cat, and the Matrix rain |
+| `src/cat.ts`, `src/cat.frag`, `src/matrix.ts`, `src/colors.ts` | the cat, the Matrix rain, and their two colours |
 | `src/offline.ts`, `scripts/service-worker.mjs` | offline support |
 | `public/recover.js` | reloads a page that lost its files to a new version |
 

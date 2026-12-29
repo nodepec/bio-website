@@ -5,7 +5,7 @@ import { commandList, complete, execute, formatUptime, parse } from '../src/comm
 import { HOME, expand } from '../src/files.ts';
 import { routeFromHash } from '../src/router.ts';
 
-const context = (extra = {}) => ({ cwd: HOME, theme: 'blue', effects: true, startedAt: 0, now: 3_661_000, history: ['whoami', 'ls'], solved: new Set(), get: async path => `fetched ${path}`, ...extra });
+const context = (extra = {}) => ({ cwd: HOME, effects: true, startedAt: 0, now: 3_661_000, history: ['whoami', 'ls'], solved: new Set(), get: async path => `fetched ${path}`, ...extra });
 const run = async (line, extra) => {
   const result = await execute(line, context(extra));
   return { ...result, text: decode(result.bytes).replace(/\n$/, '') };
@@ -49,7 +49,12 @@ test('folders and page names move the page, and old links still resolve', async 
   assert.deepEqual((await run('cd projects')).actions, [{ type: 'cwd', path: `${HOME}/projects` }, { type: 'navigate', route: 'projects' }]);
   assert.deepEqual((await run('about')).actions, [{ type: 'navigate', route: 'about' }]);
   assert.deepEqual((await run('open projects')).actions, [{ type: 'navigate', route: 'projects' }]);
-  assert.equal((await run('open particlejs')).actions[0].href, 'https://nodepec.github.io/ParticleJS/');
+  // A project opens at the page about it, or at the thing itself when that is on this site.
+  assert.deepEqual((await run('open particlejs')).actions, [{ type: 'visit', href: '/projects/particlejs/' }]);
+  assert.deepEqual((await run('open website')).actions, [{ type: 'visit', href: '/projects/website/' }]);
+  assert.deepEqual((await run('open pecan-solutions')).actions, [{ type: 'visit', href: '/writeups/' }]);
+  for (const name of ['challenges', 'writeups']) assert.deepEqual((await run(`open ${name}`)).actions, [{ type: 'visit', href: `/${name}/` }]);
+  assert.match((await run('cat projects/particlejs.md')).text, /About it: https:\/\/www\.l33t\.ing\/projects\/particlejs\/\nDemo: https:\/\/nodepec\.github\.io\/ParticleJS\/\nSource: /);
   assert.deepEqual((await run('open the-challenges')).actions, [{ type: 'visit', href: '/challenges/' }]);
   assert.match((await run('cat projects/the-challenges.md')).text, /https:\/\/www\.l33t\.ing\/challenges\//);
   assert.match((await run('open https://example.com')).error, /nothing to open/);
@@ -91,20 +96,30 @@ test('a pipeline that keeps growing is stopped', async () => {
 });
 
 test('preferences only accept supported values', async () => {
-  assert.deepEqual((await run('theme ice')).actions, [{ type: 'theme', theme: 'ice' }]);
   assert.deepEqual((await run('effects off')).actions, [{ type: 'effects', enabled: false }]);
-  for (const line of ['theme neon', 'theme ice extra', 'effects maybe', 'effects off extra']) assert.match((await run(line)).error, /^usage: /, line);
+  assert.deepEqual((await run('effects on')).actions, [{ type: 'effects', enabled: true }]);
+  for (const line of ['effects maybe', 'effects off extra']) assert.match((await run(line)).error, /^usage: /, line);
+});
+
+test('the site has one look, and the shell does not offer another', async () => {
+  assert.match((await run('theme ice')).error, /theme: command not found/);
+  assert.deepEqual(complete('the'), []);
+  assert.doesNotMatch((await run('help')).text, /theme|colou?r/i);
+  const overview = (await run('neofetch', { effects: false })).text;
+  assert.match(overview, /effects\s+off/);
+  assert.doesNotMatch(overview, /theme/);
 });
 
 test('a failed stage stops the pipeline and its side effects', async () => {
-  const result = await run('theme ice | cat missing.txt');
+  const result = await run('effects off | cat missing.txt');
   assert.match(result.error, /no such file/);
   assert.deepEqual(result.actions, []);
 });
 
 test('completion follows the command and the current folder', () => {
   assert.deepEqual(complete('who'), ['whoami']);
-  assert.deepEqual(complete('theme c'), ['theme cobalt']);
+  assert.deepEqual(complete('effects o'), ['effects on', 'effects off']);
+  assert.deepEqual(complete('open wr'), ['open writeups']);
   assert.deepEqual(complete('cat ab'), ['cat about.md']);
   assert.deepEqual(complete('cat .s'), ['cat .secrets/']);
   assert.deepEqual(complete('cat links.txt | he'), ['cat links.txt | head', 'cat links.txt | help']);

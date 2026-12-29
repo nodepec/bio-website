@@ -1,19 +1,18 @@
+import { colors } from './colors.ts';
+
 const GLYPHS = '01ABCDEFアイウエオカキクケコ';
 const CELL = 17;
 const FRAME_MS = 60;
 
-export interface MatrixColors { trail: string; head: string }
-const defaultColors = (): MatrixColors => ({ trail: '#378dff', head: '#dcecff' });
 const glyph = () => GLYPHS.charAt(Math.floor(Math.random() * GLYPHS.length));
 
 /** Explicitly requested Matrix animation is independent of ambient motion preferences. */
-export function createMatrix(canvas: HTMLCanvasElement, onStop: () => void = () => {}, colors: () => MatrixColors = defaultColors) {
+export function createMatrix(canvas: HTMLCanvasElement, onStop: () => void = () => {}) {
   const overlay = canvas.parentElement!;
   const context = canvas.getContext('2d');
   const app = document.querySelector<HTMLElement>('#app');
   const stopButton = document.querySelector<HTMLButtonElement>('#matrix-stop');
   const heads: number[] = [];
-  let palette = defaultColors();
   let drops: number[] = [];
   let frame = 0;
   let running = false;
@@ -44,7 +43,7 @@ export function createMatrix(canvas: HTMLCanvasElement, onStop: () => void = () 
     context.fillStyle = '#02050b18';
     context.fillRect(0, 0, width, height);
     // Two passes keep fillStyle changes to two per frame instead of one per column.
-    context.fillStyle = palette.trail;
+    context.fillStyle = colors.accent;
     heads.length = 0;
     for (let index = 0; index < drops.length; index++) {
       const drop = drops[index]!;
@@ -54,7 +53,7 @@ export function createMatrix(canvas: HTMLCanvasElement, onStop: () => void = () 
       else context.fillText(glyph(), x, y);
       drops[index] = y > height && Math.random() > .97 ? 0 : drop + 1;
     }
-    context.fillStyle = palette.head;
+    context.fillStyle = '#fff';
     for (let index = 0; index < heads.length; index += 2) context.fillText(glyph(), heads[index]!, heads[index + 1]!);
   }
 
@@ -84,7 +83,6 @@ export function createMatrix(canvas: HTMLCanvasElement, onStop: () => void = () 
       if (!context) return false;
       if (running) return true;
       returnFocus = document.activeElement as HTMLElement | null;
-      palette = colors();
       overlay.hidden = false;
       if (app) app.inert = true;
       running = true;

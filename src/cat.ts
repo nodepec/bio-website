@@ -1,7 +1,7 @@
 import fragment from './cat.frag?raw';
 import { createPace } from './pace.ts';
 import { createRipples, MAX_RIPPLES } from './ripples.ts';
-import { rgb } from './theme.ts';
+import { colors, rgb } from './colors.ts';
 
 const VERTEX = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1., 0., 1.); }`;
@@ -12,7 +12,7 @@ const MAX_RATIO = 2;
 // About 60 a second, however fast the screen. A shade under 16.7, so that a 60 Hz screen never skips one.
 const FRAME_MS = 16;
 
-interface Options { animate: () => boolean; colors: () => { ground: string; accent: string }; message?: string }
+interface Options { animate: () => boolean; message?: string }
 
 function compile(gl: WebGL2RenderingContext): WebGLProgram {
   const program = gl.createProgram();
@@ -42,7 +42,7 @@ function texture(gl: WebGL2RenderingContext, unit: number, filter: number) {
  * The cat on the home page and The Challenges. It draws only while visible, holds a still frame
  * when motion is off, and leaves the plain ASCII cat in place without WebGL 2.
  */
-export function createCat(canvas: HTMLCanvasElement, { animate, colors, message = MESSAGE }: Options) {
+export function createCat(canvas: HTMLCanvasElement, { animate, message = MESSAGE }: Options) {
   const stage = canvas.parentElement!;
   let gl: WebGL2RenderingContext | null = null;
   let at = {} as Record<typeof UNIFORMS[number], WebGLUniformLocation | null>;
@@ -119,18 +119,9 @@ export function createCat(canvas: HTMLCanvasElement, { animate, colors, message 
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, message.length, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new TextEncoder().encode(message));
     gl.uniform1i(at.uAtlas, 0);
     gl.uniform1i(at.uMessage, 1);
-    recolor();
+    gl.uniform3f(at.uGround, ...rgb(colors.ground)!);
+    gl.uniform3f(at.uAccent, ...rgb(colors.accent)!);
     return true;
-  }
-
-  function recolor() {
-    if (!gl) return;
-    const { ground, accent } = colors();
-    const paint = [rgb(ground), rgb(accent)];
-    if (!paint[0] || !paint[1]) { console.warn('The cat keeps its colours: a theme colour is not hex.', ground, accent); return; }
-    gl.uniform3f(at.uGround, ...paint[0]);
-    gl.uniform3f(at.uAccent, ...paint[1]);
-    if (!frame) draw(0);
   }
 
   /** Where the eyes want to look: the pointer, or wherever a bored cat looks. */
@@ -232,7 +223,6 @@ export function createCat(canvas: HTMLCanvasElement, { animate, colors, message 
   }
 
   return {
-    recolor,
     sync,
     cover,
     show(visible: boolean) {

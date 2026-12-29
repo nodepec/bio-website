@@ -1,7 +1,8 @@
+import { allProjects } from '../../src/content.ts';
 import { writeups } from '../../src/writeups.ts';
 import { expect, fitsTheScreen, test } from './site.mjs';
 
-const pages = { '/': '#home', '/challenges/': '#cases .case', '/writeups/': '.coins a', '/writeups/pecan-coin-2022/': '.steps summary' };
+const pages = { '/': '#home', '/challenges/': '#cases .case', '/writeups/': '.coins a', '/writeups/pecan-coin-2022/': '.steps summary', '/projects/website/': '.case-study section h2' };
 const started = async (page, path) => {
   await expect(page.locator('body')).not.toHaveClass(/starting/);
   await expect(page.locator(pages[path]).first()).toBeVisible();
@@ -19,13 +20,13 @@ test.describe('without a network', () => {
     await context.setOffline(true);
     let visits = 0;
     page.on('request', request => { if (request.isNavigationRequest()) visits++; });
-    for (const path of ['/challenges/', '/writeups/', '/writeups/pecan-coin-2022/', '/']) {
+    for (const path of ['/challenges/', '/writeups/', '/writeups/pecan-coin-2022/', '/projects/website/', '/']) {
       await page.goto(path);
       await started(page, path);
     }
-    // The pictures of the coins are not saved, and a page must not reload itself over that.
+    // The pictures are not saved, and a page must not reload itself over that.
     await page.waitForTimeout(500);
-    expect(visits).toBe(4);
+    expect(visits).toBe(5);
   });
 });
 
@@ -39,6 +40,13 @@ test.describe('an address that leads nowhere', () => {
       expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), 'has its styles').toBe('rgb(4, 6, 11)');
       await expect(page.locator('html')).toHaveAttribute('data-motion', 'off');
       expect(await fitsTheScreen(page)).toBe(true);
+      // It has the bar of every other page, with no place marked, and the effects button.
+      await expect(page.locator('#site-nav a.tab')).toHaveCount(5);
+      await expect(page.locator('#site-nav [aria-current]')).toHaveCount(0);
+      await expect(page.locator('#motion-toggle')).toBeVisible();
+      await page.locator('#motion-toggle').click();
+      await expect(page.locator('#motion-toggle')).toHaveText('effects on');
+      await page.locator('#motion-toggle').click();
       await page.getByRole('link', { name: 'Go to the home page' }).click();
       await expect(page.locator('h1')).toHaveText('nodepec');
     });
@@ -48,7 +56,7 @@ test.describe('an address that leads nowhere', () => {
 test('the sitemap names every page, by the address the page gives itself', async ({ request }) => {
   const sitemap = await (await request.get('/sitemap.xml')).text();
   const addresses = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
-  expect(addresses).toHaveLength(3 + writeups.length);
+  expect(addresses).toHaveLength(3 + writeups.length + allProjects.filter(item => item.about).length);
   for (const address of addresses) {
     const answer = await request.get(new URL(address).pathname);
     expect(answer.status(), address).toBe(200);

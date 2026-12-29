@@ -2,7 +2,7 @@ import { $ } from './dom.ts';
 
 export interface PaletteItem { title: string; detail: string; keywords?: string; select: () => void }
 
-/** Every term must start a word in the (lower-case) haystack, so "th" finds "theme" but not "python". */
+/** Every term must start a word in the (lower-case) haystack, so "th" finds "the challenges" but not "python". */
 export function matches(haystack: string, query: string): boolean {
   const words = ` ${haystack.replace(/[^\p{L}\d+]+/gu, ' ')}`;
   return query.trim().toLowerCase().split(/\s+/).every(term => words.includes(` ${term}`));

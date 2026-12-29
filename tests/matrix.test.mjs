@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createMatrix } from '../src/effects.ts';
+import { createMatrix } from '../src/matrix.ts';
 
 test('Matrix plays on explicit request even with reduced motion and effects off, then cleans up', () => {
   const main = { inert: false };

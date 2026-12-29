@@ -9,8 +9,29 @@ export interface Project {
   name: string;
   made: string;
   summary: string;
-  links: Link[];
+  /** One short line, for where the summary would be too much. */
+  brief: string;
+  /** A page on this site that is the thing itself, such as the game. */
+  open?: Link;
+  /** True when src/case-studies.ts has a page about it, at /projects/<slug>/. */
+  about?: boolean;
+  demo?: string;
+  source: string;
 }
+
+/** What a link to a project is for. A visitor should be able to tell the three apart before following one. */
+export type LinkKind = 'open' | 'about' | 'demo' | 'source';
+export interface ProjectLink extends Link { kind: LinkKind }
+
+export const aboutPage = (item: Pick<Project, 'slug'>) => `/projects/${item.slug}/`;
+
+/** A project's links, the most useful first. */
+export const linksOf = (item: Project): ProjectLink[] => [
+  ...item.open ? [{ kind: 'open', ...item.open } as const] : [],
+  ...item.about ? [{ kind: 'about', label: 'About it', href: aboutPage(item) } as const] : [],
+  ...item.demo ? [{ kind: 'demo', label: 'Demo', href: item.demo } as const] : [],
+  { kind: 'source', label: 'Source', href: item.source },
+];
 
 export const site = {
   handle: '@nodepec',
@@ -32,60 +53,80 @@ export const profile = {
 };
 
 /** The large feature on the projects page. It lives in /challenges, and a test keeps `cases` in step with it. */
-export const featured = {
+export const featured: Project & { cases: readonly { name: string; records: number; note?: string }[] } = {
   slug: 'the-challenges',
   name: 'The Challenges',
   made: 'JavaScript',
   summary: 'My self-made CTF challenges. I use AI to adapt my encryption methods into an interactive story, so the puzzles feel like part of something.',
+  brief: 'My ciphers, wrapped in a story.',
+  about: true,
   cases: [
     { name: 'Mission Log', records: 8 },
     { name: 'The Accomplices', records: 16 },
     { name: 'The Handler', records: 3, note: 'preview' },
   ],
-  links: [
-    { label: 'Play the challenges', href: '/challenges/' },
-    { label: 'Source', href: 'https://github.com/nodepec/bio-website/tree/main/challenges' },
-  ],
+  open: { label: 'Play the challenges', href: '/challenges/' },
+  source: 'https://github.com/nodepec/bio-website/tree/main/challenges',
 };
 
 export const projects: readonly Project[] = [
+  {
+    slug: 'website',
+    name: 'This website',
+    made: 'TypeScript',
+    summary: 'The site you are on: a cat drawn by one shader, a shell that runs in the browser, and pages that are whole before any script loads.',
+    brief: 'How this site is put together.',
+    about: true,
+    source: 'https://github.com/nodepec/bio-website',
+  },
   {
     slug: 'python-tools',
     name: 'Python tools',
     made: 'Python',
     summary: 'Cryptool for encryption, hashing and keys. Netkit for encoding and network checks in the terminal. And a desktop RSA tool.',
-    links: [{ label: 'Source', href: 'https://github.com/nodepec/python-tools' }],
+    brief: 'Three tools for encryption, encoding and network checks.',
+    about: true,
+    source: 'https://github.com/nodepec/python-tools',
   },
   {
     slug: 'particlejs',
     name: 'ParticleJS',
     made: 'JavaScript',
     summary: 'A canvas particle engine with eight presets, plus attract, repel and vortex modes to push them around.',
-    links: [
-      { label: 'Demo', href: 'https://nodepec.github.io/ParticleJS/' },
-      { label: 'Source', href: 'https://github.com/nodepec/ParticleJS' },
-    ],
+    brief: 'A canvas particle engine in one file.',
+    about: true,
+    demo: 'https://nodepec.github.io/ParticleJS/',
+    source: 'https://github.com/nodepec/ParticleJS',
   },
   {
     slug: 'l33t-ui',
     name: 'l33t-ui',
     made: 'CSS',
     summary: 'The look of this site as one stylesheet and one small script, so my other pages can share it.',
-    links: [
-      { label: 'Demo', href: 'https://nodepec.github.io/l33t-ui/' },
-      { label: 'Source', href: 'https://github.com/nodepec/l33t-ui' },
-    ],
+    brief: 'The look of this site, to share between pages.',
+    about: true,
+    demo: 'https://nodepec.github.io/l33t-ui/',
+    source: 'https://github.com/nodepec/l33t-ui',
   },
   {
     slug: 'pecan-solutions',
     name: 'Pecan+ solutions',
     made: 'Writeups',
     summary: 'How I solved the Pecan+ challenge coins, 2022 to 2026.',
-    links: [
-      { label: 'Read them', href: '/writeups/' },
-      { label: 'Source', href: 'https://github.com/nodepec/pecan-pluh' },
-    ],
+    brief: 'How I solved the Pecan+ coins, 2022 to 2026.',
+    open: { label: 'Read the writeups', href: '/writeups/' },
+    source: 'https://github.com/nodepec/pecan-pluh',
   },
+];
+
+export const allProjects: readonly Project[] = [featured, ...projects];
+const project = (slug: string) => allProjects.find(item => item.slug === slug)!;
+
+/** The work the home page points at. */
+export const picks: readonly { label: string; project: Project; href: string }[] = [
+  { label: 'play', project: featured, href: featured.open!.href },
+  { label: 'case study', project: project('website'), href: aboutPage({ slug: 'website' }) },
+  { label: 'writeups', project: project('pecan-solutions'), href: '/writeups/' },
 ];
 
 export const skills: readonly { group: string; items: readonly { name: string; learning?: boolean }[] }[] = [
