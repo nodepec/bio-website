@@ -1,7 +1,10 @@
 import { caseStudies, type CaseStudy, type Part, type Section, type Shot } from './case-studies.ts';
-import { aboutPage, allProjects, linksOf, type Project, type ProjectLink } from './content.ts';
+import { aboutPage, allProjects, featured, linksOf, projects, type Project, type ProjectLink } from './content.ts';
 import { anchor, escape, exhibit } from './html.ts';
 import { catShare, crumbs, page } from './page.ts';
+
+/** Where every project is listed. The home page has the same list as one of its views. */
+const HOME = '/projects/';
 
 /** The projects with a page about them, in the order of the projects page. */
 const told = allProjects.filter(item => item.about);
@@ -29,13 +32,45 @@ const section = ({ id, title, body }: Section) => `
 export const projectLink = (link: ProjectLink, name: string, className = 'text-link') =>
   anchor(link, link.href.startsWith('/') ? className : `${className} out`, link.href.startsWith('/') ? name : `${name}, opens in a new tab`);
 
+/** The project's name leads to the most there is to read about it. */
+const titleOf = (item: Project) => {
+  const href = item.about ? aboutPage(item) : item.open?.href;
+  return href ? `<a href="${href}">${escape(item.name)}</a>` : escape(item.name);
+};
+const linkRow = (item: Project, first = 'text-link') => linksOf(item).map((link, index) => projectLink(link, item.name, index ? 'text-link' : first)).join('');
+
+/** Every project: a view of the home page, where the heading is one level down, and the whole of /projects/. */
+export const projectList = (level: 1 | 2 = 2) => `
+  <h${level} class="view-title">Stuff I’ve made</h${level}>
+  <article class="feature">
+    <div class="feature-copy">
+      <h${level + 1}>${escape(featured.name)}</h${level + 1}>
+      <p>${escape(featured.summary)}</p>
+      <div class="actions">${linkRow(featured, 'button invert')}</div>
+    </div>
+    <dl class="cases">
+      ${featured.cases.map(item => `<div>
+        <dt>${escape(item.name)}${item.note ? ` <small>${escape(item.note)}</small>` : ''}</dt>
+        <dd><span class="pips" aria-hidden="true">${'<i></i>'.repeat(item.records)}</span>${item.records} records</dd>
+      </div>`).join('')}
+    </dl>
+  </article>
+  <ul class="projects">
+    ${projects.map(item => `<li>
+      <h${level + 1}>${titleOf(item)}</h${level + 1}>
+      <p>${escape(item.summary)}</p>
+      <span class="made">${escape(item.made)}</span>
+      <span class="project-links">${linkRow(item)}</span>
+    </li>`).join('')}
+  </ul>`;
+
 const facts = (study: CaseStudy) => `<dl class="facts">${study.facts.map(([name, value]) => `<div><dt>${escape(name)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>`;
 
 const contents = (study: CaseStudy, label: string) =>
   `<nav class="on-page" aria-label="${label}"><h2>On this page</h2><ol>${study.sections.map(({ id, title }) => `<li><a href="#${id}">${escape(title)}</a></li>`).join('')}</ol></nav>`;
 
 const turn = (label: string, item: Project | undefined) =>
-  `<a href="${item ? aboutPage(item) : '/#projects'}"><span>${item ? label : 'Back to'}</span><strong>${item ? escape(item.name) : 'All projects'}</strong></a>`;
+  `<a href="${item ? aboutPage(item) : HOME}"><span>${item ? label : 'Back to'}</span><strong>${item ? escape(item.name) : 'All projects'}</strong></a>`;
 
 function article(item: Project, study: CaseStudy, index: number) {
   // The thing itself first, as a button. A project with no page or demo of its own leads with its code.
@@ -52,7 +87,7 @@ function article(item: Project, study: CaseStudy, index: number) {
     body: `
     <main class="workspace" id="workspace" tabindex="-1">
       <article class="reader case-study">
-        ${crumbs([['projects', '/#projects'], [item.name]])}
+        ${crumbs([['projects', HOME], [item.name]])}
         <h1>${escape(item.name)}</h1>
         <p class="lead">${escape(study.lead)}</p>
         <p class="actions">${projectLink(first!, item.name, 'button')}${rest.map(link => projectLink(link, item.name)).join('')}</p>
@@ -72,9 +107,23 @@ function article(item: Project, study: CaseStudy, index: number) {
   });
 }
 
-/** One page for each project with something to say about it. A project marked `about` with no case study fails the build. */
-export const projectPages: Readonly<Record<string, () => string>> = Object.fromEntries(told.map((item, index) => {
+const index = () => page({
+  title: 'Projects',
+  description: 'Things I have made: cipher challenges, this website, Python tools, a particle engine and a stylesheet. What each one is, and where its source is.',
+  path: HOME,
+  share: catShare,
+  frame: 'full',
+  styles: [],
+  bar: { current: 'projects' },
+  body: `
+    <main class="workspace" id="workspace" tabindex="-1">
+      <div class="page">${projectList(1)}</div>
+    </main>`,
+});
+
+/** The list, and one page for each project with something to say about it. A project marked `about` with no case study fails the build. */
+export const projectPages: Readonly<Record<string, () => string>> = { 'project-list': index, ...Object.fromEntries(told.map((item, position) => {
   const study = caseStudies[item.slug];
   if (!study) throw new Error(`No case study for ${item.slug}`);
-  return [`project-${item.slug}`, () => article(item, study, index)];
-}));
+  return [`project-${item.slug}`, () => article(item, study, position)];
+})) };

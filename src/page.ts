@@ -1,10 +1,10 @@
 import { site } from './content.ts';
 import { escape } from './html.ts';
 
-/** Where the top bar of every page leads. The first three are tabs of the home page. */
+/** Where the top bar of every page leads. On the home page the first three are tabs. */
 export const sections = ['home', 'projects', 'about', 'challenges', 'writeups'] as const;
 export type Section = typeof sections[number];
-const address: Readonly<Record<Section, string>> = { home: '/#home', projects: '/#projects', about: '/#about', challenges: '/challenges/', writeups: '/writeups/' };
+const address: Readonly<Record<Section, string>> = { home: '/#home', projects: '/projects/', about: '/#about', challenges: '/challenges/', writeups: '/writeups/' };
 
 interface BarOptions {
   /** The section this page belongs to, if it has one. */

@@ -36,7 +36,7 @@
   .exhibit :is(pre, blockquote) { margin: 0; padding: 22px clamp(16px, 2.6cqi, 26px) 14px; font: inherit; font-size: clamp(.9375rem, 2cqi, 1.125rem); font-weight: 500; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
   .exhibit figcaption { display: flex; align-items: center; gap: 22px; padding: 0 clamp(16px, 2.6cqi, 26px) 8px; color: var(--field-muted); font-size: .75rem; }
   .exhibit figcaption span { margin-right: auto; }
-  .exhibit button { min-height: 36px; text-decoration: underline 1px; text-underline-offset: 4px; }
+  .exhibit button { flex: none; min-height: 36px; text-decoration: underline 1px; text-underline-offset: 4px; }
   .exhibit button:hover { color: #fff; }
   .exhibit :focus-visible { outline-color: #fff; }
 
@@ -72,6 +72,8 @@
   @container workspace (max-width: 640px) {
     .turn a { padding-inline: 16px; }
   }
+  /* Large text on a phone, as in style.css. */
+  @container workspace (max-width: 20em) { .turn { grid-template-columns: minmax(0, 1fr); } }
 }
 
 @layer motion {

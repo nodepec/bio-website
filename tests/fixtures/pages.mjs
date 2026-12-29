@@ -5,7 +5,7 @@ const root = new URL('../../', import.meta.url);
 const folders = name => readdirSync(new URL(`${name}/`, root), { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => `${name}/${entry.name}/index.html`);
 
 /** Every page of the site, by its file, as the build writes it. */
-export const files = ['index.html', '404.html', 'challenges/index.html', 'writeups/index.html', ...folders('writeups'), ...folders('projects')];
+export const files = ['index.html', '404.html', 'challenges/index.html', 'writeups/index.html', 'projects/index.html', ...folders('writeups'), ...folders('projects')];
 export const render = file => renderPage(readFileSync(new URL(file, root), 'utf8'));
 
 /** The names in a page's top bar, and the one it marks as the place the visitor is. */

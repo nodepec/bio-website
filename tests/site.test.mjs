@@ -113,7 +113,7 @@ test('every page has the same five names in its top bar, and marks where it is',
       const tab = file === 'index.html' && sections.indexOf(name) < 3;
       assert.equal(/role="tab"/.test(attributes), tab, `${file}: ${name}`);
       const [, href] = /href="([^"]+)"/.exec(attributes);
-      assert.equal(href, tab ? `#${name}` : file === 'challenges/index.html' && name === 'challenges' ? '#/' : { home: '/#home', projects: '/#projects', about: '/#about', challenges: '/challenges/', writeups: '/writeups/' }[name], `${file}: ${name}`);
+      assert.equal(href, tab ? `#${name}` : file === 'challenges/index.html' && name === 'challenges' ? '#/' : { home: '/#home', projects: '/projects/', about: '/#about', challenges: '/challenges/', writeups: '/writeups/' }[name], `${file}: ${name}`);
     }
     assert.equal(/role="tablist"/.test(bar), file === 'index.html', file);
   }
@@ -180,6 +180,17 @@ test('each project says what its links are for, and the ones with more to say ha
   assert.throws(() => renderPage('<!--slot:project-pecan-solutions-->'), /Unknown template slot/);
 });
 
+test('the projects have an address of their own, with the list the home page shows', () => {
+  const [home, page] = [render('index.html'), render('projects/index.html')];
+  const list = html => { const start = html.indexOf('<article class="feature">'); return html.slice(start, html.indexOf('</ul>', html.indexOf('<ul class="projects">', start))); };
+  assert.ok(list(page).length > 1000);
+  // The same words and links. Only the headings differ: one level up where there is no page around the list.
+  assert.equal(list(page).replace(/<(\/?)h2>/g, '<$1h3>'), list(home));
+  assert.match(page, /<h1 class="view-title">/);
+  assert.doesNotMatch(page, /<h3/, 'no heading level is skipped');
+  assert.match(home, /<h2 class="view-title">/);
+});
+
 test('a project page is whole: where it is, what it links to, and sections with addresses', () => {
   for (const item of allProjects.filter(project => project.about)) {
     const html = render(`projects/${item.slug}/index.html`);
@@ -189,7 +200,7 @@ test('a project page is whole: where it is, what it links to, and sections with 
     // In a tag, that is. One page shows a line of HTML as text.
     for (const [tag] of html.matchAll(/<[a-z][^>]*>/g)) assert.doesNotMatch(tag, /\sstyle=|\son\w+=/, 'the content policy refuses these');
     assert.ok(html.includes(`<title>${item.name} / projects / nodepec</title>`), item.slug);
-    assert.match(html, /<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="\/#projects">projects<\/a><\/li><li><span aria-current="page">[^<]+<\/span><\/li><\/ol><\/nav>/, item.slug);
+    assert.match(html, /<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="\/projects\/">projects<\/a><\/li><li><span aria-current="page">[^<]+<\/span><\/li><\/ol><\/nav>/, item.slug);
     // The thing itself is the button. The page never links to itself as "about it".
     const actions = /<p class="actions">(.*?)<\/p>/s.exec(html)[1];
     const expected = linksOf(item).filter(link => link.kind !== 'about');

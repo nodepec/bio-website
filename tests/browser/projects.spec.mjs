@@ -14,7 +14,9 @@ test('the projects lead to a page about each one, and the page leads back', asyn
   await expect(page.locator('h1')).toHaveText('ParticleJS');
   await expect(page).toHaveTitle(/^ParticleJS \/ projects/);
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'projects' }).click();
-  await expect(page.locator('#projects')).toBeVisible();
+  await expect(page).toHaveURL(/\/projects\/$/);
+  await expect(page.locator('h1')).toHaveText('Stuff I’ve made');
+  await expect(page.locator('.projects li')).toHaveCount(allProjects.length - 1);
   await page.goBack();
   await expect(page.locator('h1')).toHaveText('ParticleJS');
 });
@@ -33,7 +35,11 @@ test('every project page shows its pictures, fits the screen and turns to the ne
     expect(await page.locator('#workspace').evaluate(area => area.scrollWidth <= area.clientWidth), `${item.name} does not scroll sideways`).toBe(true);
     await page.locator('.turn a').last().click();
   }
-  await expect(page.locator('#projects')).toBeVisible();
+  // After the last one comes the list, which leads to the first again.
+  await expect(page).toHaveURL(/\/projects\/$/);
+  expect(await fitsTheScreen(page)).toBe(true);
+  await page.locator('.feature').getByRole('link', { name: 'About it' }).click();
+  await expect(page.locator('h1')).toHaveText(told[0].name);
 });
 
 test('a section has an address: a link straight to it, the list on the page, and its own heading', async ({ page }) => {

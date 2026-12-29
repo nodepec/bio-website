@@ -13,9 +13,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       # Pinned to commits, because a tag can be moved to other code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -28,6 +28,42 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build # type check, then the build Vercel makes
-      # In this job on purpose: main accepts only what passes the check named "test".
-      - run: npx playwright install --with-deps --only-shell chromium firefox webkit
-      - run: npx playwright test
+
+  # One machine for each engine, all at once. Each downloads only the browser it opens.
+  browsers:
+    name: browsers (${{ matrix.engine }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      # The other engines still finish, so one run shows everything that is wrong.
+      fail-fast: false
+      matrix:
+        include:
+          - { engine: chromium, projects: --project=chrome --project=android }
+          - { engine: firefox, projects: --project=firefox }
+          - { engine: webkit, projects: --project=safari --project=iphone }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx vite build
+      - run: npx playwright install --with-deps --only-shell ${{ matrix.engine }}
+      - run: npx playwright test ${{ matrix.projects }}
+
+  # main accepts only what passes the check named "test", so this one stands for all of the above.
+  # It always runs: a skipped check would count as passed.
+  test:
+    if: always()
+    needs: [checks, browsers]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: test "$CHECKS" = success && test "$BROWSERS" = success
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          BROWSERS: ${{ needs.browsers.result }}

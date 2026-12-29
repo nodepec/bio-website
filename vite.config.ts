@@ -15,7 +15,7 @@ const siteHeaders = Object.fromEntries(headers.find(rule => rule.source === '/(.
 const pages = [
   'index.html',
   'challenges/index.html',
-  ...Object.keys(projectPages).map(name => `projects/${name.replace(/^project-/, '')}/index.html`),
+  ...Object.keys(projectPages).map(name => `${name === 'project-list' ? 'projects' : `projects/${name.replace(/^project-/, '')}`}/index.html`),
   ...Object.keys(writeupPages).map(name => `${name === 'writeups' ? name : `writeups/${name}`}/index.html`),
 ];
 // The browser only reads speculation rules served as their own type, which static hosting on Vercel sets from vercel.json.
