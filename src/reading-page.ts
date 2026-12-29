@@ -2,13 +2,15 @@ import { setText, toast } from './dom.ts';
 import { createMotion } from './motion.ts';
 import { createNav } from './nav.ts';
 import { registerWorker } from './offline.ts';
+import { createScrollEffects } from './scroll.ts';
 
 /**
  * For the pages that are read: the writeups and the project pages. They are complete without this.
- * It adds the effects setting, the menu, the copy buttons, "open every step", and paper that shows what is folded away.
+ * It adds the effects setting, the menu, what pictures do as the page scrolls, the copy buttons, "open every step", and paper that shows what is folded away.
  */
 createMotion();
 createNav();
+createScrollEffects();
 
 document.addEventListener('click', async event => {
   const button = event.target instanceof Element ? event.target.closest('[data-copy]') : null;

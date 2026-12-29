@@ -19,9 +19,30 @@
 
   /* A picture of the real thing */
   .shot { margin: 0; }
-  .shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: color-mix(in srgb, var(--field) 30%, var(--ground)); }
+  .shot .frame { position: relative; display: block; overflow: clip; border: 1px solid var(--line); background: color-mix(in srgb, var(--field) 30%, var(--ground)); }
+  .shot img { display: block; width: 100%; max-width: none; height: auto; }
   .shot figcaption { padding-top: 8px; color: var(--muted); font-size: .75rem; }
   .story > .shot { margin-top: 26px; }
+
+  /* Descriptions with a picture each: under one another, or beside it where there is room. Measured in the size of the text. */
+  .walk { container: walk / inline-size; }
+  .step + .step { margin-top: 34px; }
+  .step h3 { font-weight: 600; }
+  .step p { margin-top: 2px; color: color-mix(in srgb, var(--ink) 82%, var(--muted)); }
+  .step .shot { margin-top: 14px; }
+  .step .frame { aspect-ratio: 16 / 10; min-height: 0; }
+  /* Close-ups of the picture of the home page: how much larger, and which part of it. */
+  .part-words img { width: 160%; translate: 0 -37.5%; }
+  .part-cat img { width: 150%; translate: 0 -5%; }
+  .part-shell img { width: 200%; translate: -50% 0; }
+  @container walk (min-width: 44em) {
+    /* As tall as a picture with its line of text. A description is at least that, so nothing moves when the effects are switched. */
+    .steps-beside { --picture: calc(57cqi / 1.6 + 8px + 1.35rem); --gap: 30px; display: grid; grid-template-columns: minmax(0, 1fr) 57cqi; column-gap: 32px; }
+    .step { display: contents; }
+    .step-text { grid-column: 1; min-height: calc(var(--picture) + var(--gap)); }
+    .step .shot { grid-column: 2; height: var(--picture); margin: 0; }
+    .step:last-child .step-text { min-height: var(--picture); }
+  }
 
   /* Sections. A heading is a link to itself. */
   .case-study section { margin-top: clamp(34px, 5cqi, 54px); scroll-margin-top: 14px; }
@@ -56,4 +77,34 @@
 
 @layer motion {
   html[data-motion='on'] .case-study h2 a, html[data-motion='on'] .case-study h2 a::after { transition: color .15s, opacity .15s; }
+
+  /*
+   * Pictures are uncovered by a mask with a thin blue edge that travels with it. src/scroll.ts sets the classes.
+   * Only on a screen: on paper every picture is there.
+   */
+  @media screen {
+    html[data-motion='on'] {
+      --wipe: cubic-bezier(.35, 0, .2, 1);
+
+      .reveal .frame { clip-path: inset(0); transition: clip-path .7s var(--wipe); }
+      .reveal .frame::after { content: ''; position: absolute; inset: 0; border-right: 2px solid var(--accent); opacity: 0; pointer-events: none; transition: translate .7s var(--wipe), opacity .2s .6s; }
+      .reveal.waiting .frame { clip-path: inset(0 100% 0 0); transition: none; }
+      .reveal.waiting .frame::after { translate: -100% 0; opacity: 1; transition: none; }
+    }
+  }
+  /* Beside the descriptions there is one picture at a time. It stays in the middle of the page while they pass, and each covers the one before. */
+  @media screen and (min-height: 480px) {
+    @container walk (min-width: 44em) {
+      html[data-motion='on'] .live {
+        .step-text { transition: color .3s; }
+        .step-text p { color: inherit; }
+        .step:not(.current) .step-text { color: var(--muted); }
+        /* Every row there is. The ones past the last description are empty and have no height. */
+        .shot { position: sticky; top: max(16px, calc((100dvh - var(--bar) - var(--picture)) / 2)); grid-row: 1 / span 12; background: var(--ground); clip-path: inset(0); transition: clip-path .5s var(--wipe); }
+        .shot::after { content: ''; position: absolute; inset: 0; border-top: 2px solid var(--accent); opacity: 0; pointer-events: none; transition: translate .5s var(--wipe), opacity .15s .4s; }
+        .step:not(.reached) .shot { clip-path: inset(100% 0 0); }
+        .step:not(.reached) .shot::after { translate: 0 100%; opacity: 1; transition: translate .5s var(--wipe), opacity .05s; }
+      }
+    }
+  }
 }

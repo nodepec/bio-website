@@ -14,7 +14,11 @@ export interface Shot {
   height: number;
   alt: string;
   caption: string;
+  /** Show one part of the picture, closer up. Each is a place in the picture of the home page, set in projects.css. */
+  part?: 'words' | 'cat' | 'shell';
 }
+/** One of several things in a row, each with a picture beside it. */
+export interface Step { name: string; detail: string; shot: Shot }
 export interface SourceLink { label: string; href: string; note: string }
 export type Part =
   | string
@@ -22,6 +26,7 @@ export type Part =
   | { rows: readonly (readonly [name: string, detail: string])[] }
   | { code: string; label: string }
   | { shot: Shot }
+  | { walk: readonly Step[] }
   | { links: readonly SourceLink[] };
 export interface Section { id: string; title: string; body: readonly Part[] }
 export interface CaseStudy {
@@ -35,6 +40,9 @@ export interface CaseStudy {
 const repo = 'https://github.com/nodepec/bio-website';
 const file = (path: string, note: string): SourceLink => ({ label: path, href: `${repo}/blob/main/${path}`, note });
 
+const homeShot: Shot = { file: 'site-home', width: 1200, height: 750, alt: 'The home page: the cat drawn in ciphertext, the name, and the shell in a blue panel on the right', caption: 'The home page, with the shell beside it.' };
+const recordShot: Shot = { file: 'challenges', width: 1200, height: 750, alt: 'A record in The Challenges: the story with a block of ciphertext, the list of records on the left, and the notebook in a blue panel on the right', caption: 'A record, with the notebook beside it.' };
+
 const website: CaseStudy = {
   lead: 'My personal site. A cat drawn by one shader, a shell that runs in the browser, and pages that are whole before any script loads.',
   facts: [
@@ -45,21 +53,20 @@ const website: CaseStudy = {
     ['Hosting', 'Vercel'],
     ['Typeface', 'Martian Mono'],
   ],
-  shot: { file: 'site-home', width: 1200, height: 750, alt: 'The home page: the cat drawn in ciphertext, the name, and the shell in a blue panel on the right', caption: 'The home page, with the shell beside it.' },
+  shot: homeShot,
   sections: [
     { id: 'purpose', title: 'What it is for', body: [
       'It is where I keep what I make: the projects, <a href="/challenges/">The Challenges</a>, and the <a href="/writeups/">writeups</a> I keep from CTFs so I can come back to them.',
       'It is also where I try things. It started as something to build for fun and learn from, and it still is. So it has a few parts a personal site does not need, like a shell with four flags hidden behind it.',
     ] },
     { id: 'pieces', title: 'How the pieces fit together', body: [
-      { rows: [
-        ['The words', 'Everything the site says is in <code>src/content.ts</code>. The build renders it into the pages, and the shell serves the same data as files. So <code>cat about.md</code> and the About page can not disagree.'],
-        ['The pages', 'Home, projects and about are three tabs of one page. The Challenges, the writeups and these project pages are pages of their own. All of them get their top bar from one function.'],
-        ['The cat', 'One WebGL 2 fragment shader, no libraries. It watches the pointer and blinks, and the cursor decrypts the text it passes over.'],
-        ['The shell', 'Two halves. The engine (commands, a read-only filesystem, byte tools) has no DOM in it, so plain Node can test it. The other half is the prompt on the page: history, Tab completion and suggestions.'],
-        ['The Challenges', 'Its own page, with case files, a notebook and cipher tools. It uses the same stylesheet and the same top bar.'],
+      { walk: [
+        { name: 'The words', detail: 'Everything the site says is in <code>src/content.ts</code>. The build renders it into the pages, and the shell serves the same data as files. So <code>cat about.md</code> and the About page can not disagree.', shot: { ...homeShot, part: 'words', alt: 'The lower part of the home page: the name, what the site is, and three cards of selected work', caption: 'The words of the home page.' } },
+        { name: 'The pages', detail: 'Home, projects and about are three tabs of one page. The Challenges, the writeups and these project pages are pages of their own. All of them get their top bar from one function.', shot: { file: 'site-writeup', width: 1200, height: 750, alt: 'A writeup page: numbered steps that are closed, and the coin with its text in a blue panel on the right', caption: 'A writeup. The steps stay closed until they are opened.' } },
+        { name: 'The cat', detail: 'One WebGL 2 fragment shader, no libraries. It watches the pointer and blinks, and the cursor decrypts the text it passes over.', shot: { ...homeShot, part: 'cat', alt: 'The cat, drawn in ciphertext, with bright eyes above the name', caption: 'The cat, behind the name.' } },
+        { name: 'The shell', detail: 'Two halves. The engine (commands, a read-only filesystem, byte tools) has no DOM in it, so plain Node can test it. The other half is the prompt on the page: history, Tab completion and suggestions.', shot: { ...homeShot, part: 'shell', alt: 'The shell in its blue panel, after the neofetch command', caption: 'The shell, beside the page.' } },
+        { name: 'The Challenges', detail: 'Its own page, with case files, a notebook and cipher tools. It uses the same stylesheet and the same top bar.', shot: recordShot },
       ] },
-      { shot: { file: 'site-writeup', width: 1200, height: 750, alt: 'A writeup page: numbered steps that are closed, and the coin with its text in a blue panel on the right', caption: 'A writeup. The steps stay closed until they are opened.' } },
     ] },
     { id: 'decisions', title: 'A few decisions', body: [
       { rows: [
@@ -121,7 +128,7 @@ const challenges: CaseStudy = {
     ...featured.cases.map(item => [item.name, `${item.records} records${item.note ? `, ${item.note}` : ''}`] as const),
     ['Your notes', 'stay in your browser'],
   ],
-  shot: { file: 'challenges', width: 1200, height: 750, alt: 'A record in The Challenges: the story with a block of ciphertext, the list of records on the left, and the notebook in a blue panel on the right', caption: 'A record, with the notebook beside it.' },
+  shot: recordShot,
   sections: [
     { id: 'purpose', title: 'What it is', body: [
       'I write my own encryption puzzles. I use AI to adapt them into an interactive story, so the puzzles feel like part of something and not a list of ciphertexts.',
