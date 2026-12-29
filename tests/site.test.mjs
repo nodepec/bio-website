@@ -228,13 +228,16 @@ test('the case study of this site covers what it set out to, with links into the
 });
 
 test('the pictures of the projects exist, in the size their pages say, and none is left over', () => {
-  const shots = Object.values(caseStudies).flatMap(study => [study.shot, ...study.sections.flatMap(section => section.body).filter(part => typeof part === 'object' && 'shot' in part).map(part => part.shot)]).filter(Boolean);
-  for (const { file: name, width, height, alt, caption } of shots) {
+  const parts = study => study.sections.flatMap(section => section.body).filter(part => typeof part === 'object');
+  const shots = Object.values(caseStudies).flatMap(study => [study.shot, ...parts(study).flatMap(part => 'shot' in part ? [part.shot] : 'walk' in part ? part.walk.map(step => step.shot) : [])]).filter(Boolean);
+  const css = read('src/projects.css');
+  for (const { file: name, width, height, alt, caption, part } of shots) {
     const file = readFileSync(new URL(`src/shots/${name}.webp`, root));
     assert.equal(file.toString('latin1', 8, 16), 'WEBPVP8X', name);
     assert.deepEqual([file.readUIntLE(24, 3) + 1, file.readUIntLE(27, 3) + 1], [width, height], name);
     assert.ok(file.length < 120_000, `${name} is ${file.length} bytes`);
     assert.ok(alt.length > 20 && caption, name);
+    if (part) assert.ok(css.includes(`.part-${part} img {`), `where "${part}" is in ${name}`);
   }
-  assert.deepEqual(readdirSync(new URL('src/shots/', root)).sort(), shots.map(shot => `${shot.file}.webp`).sort());
+  assert.deepEqual(readdirSync(new URL('src/shots/', root)).sort(), [...new Set(shots.map(shot => `${shot.file}.webp`))].sort());
 });

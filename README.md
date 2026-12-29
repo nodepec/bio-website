@@ -35,7 +35,7 @@ A project marked `about: true` gets a page at `/projects/<slug>/`. What that pag
 - **Room to read:** on a wide screen the shell's `close` puts it away and the page takes the whole window. `/` or `open shell` brings it back with its history, output and half-typed line. The choice is remembered, and never applies to the phone's sheet.
 - **Keys:** `/` focuses the shell, `Ctrl K` opens the command palette, arrow keys move between tabs.
 - **One look:** dark, with one blue. The two colours the shader paints with are in [`src/colors.ts`](src/colors.ts), and a test keeps them equal to the stylesheet.
-- **Motion:** starts from the visitor's reduced-motion setting. The effects button is in the bar of every page, overrides that setting and is remembered. The `effects` command is the same switch. With effects on, the name decodes out of hex on arrival, moving between the home page and The Challenges is a cross-document view transition, lists rise into place as they scroll (scroll-driven animations), and a light follows the pointer over the feature card. All of it is CSS, apart from the decode.
+- **Motion:** starts from the visitor's reduced-motion setting. The effects button is in the bar of every page, overrides that setting and is remembered. The `effects` command is the same switch. With effects on, the name decodes out of hex on arrival, moving between the home page and The Challenges is a cross-document view transition, lists rise into place as they scroll (scroll-driven animations), and a light follows the pointer over the feature card. The statement on the about page lights up word by word with the scroll. On the project pages pictures are uncovered as they come into view, and on the page about this site they change beside the descriptions. CSS does all of the drawing, apart from the decode. Without effects, or without JavaScript, all of it is simply there.
 - **Phones:** the shell and the workbench open as a full-height sheet, so the on-screen keyboard shrinks the sheet and nothing else.
 - **Speed:** on browsers that support speculation rules, `/challenges/`, the writeups and the project pages prerender while a link to them is hovered, so they open at once. The rules are in [`public/speculation.json`](public/speculation.json), named by a header in `vercel.json`.
 - **Offline:** a small service worker saves the built files. Pages come from the network first, so visitors always open the published version, and from the saved copy when the network is down or slow.
@@ -52,6 +52,7 @@ On a plain static host everything else still works and the boot screen shows the
 |---|---|
 | `src/content.ts`, `src/render.ts` | the words, and the HTML built from them |
 | `src/page.ts`, `src/html.ts` | the top bar, breadcrumbs and document that every page shares |
+| `src/scroll.ts` | where a project page is scrolled to, for its pictures; the stylesheet does the moving |
 | `src/nav.ts`, `src/motion.ts` | the bar's menu and the effects setting, on every page |
 | `src/case-studies.ts`, `src/render-projects.ts`, `src/projects.css`, `src/shots/` | the project pages. A file in `projects/` only names its page |
 | `scripts/shots.mjs` | takes the pictures of the projects |

@@ -30,8 +30,11 @@ const selected = () => `
     </ul>
   </section>`;
 
+/** Each word on its own, so the stylesheet can light them up one after another as the page scrolls. */
+const words = (text: string) => text.split(' ').map(word => `<span>${escape(word)}</span>`).join(' ');
+
 const about = () => `
-  <h2 class="statement">${escape(profile.statement)}</h2>
+  <h2 class="statement">${words(profile.statement)}</h2>
   <div class="about-grid">
     <div class="prose">
       ${profile.about.map(text => `<p>${escape(text)}</p>`).join('')}

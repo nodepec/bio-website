@@ -9,8 +9,9 @@ const HOME = '/projects/';
 /** The projects with a page about them, in the order of the projects page. */
 const told = allProjects.filter(item => item.about);
 
-const picture = ({ file, width, height, alt, caption }: Shot, lazy = true) =>
-  `<figure class="shot"><img src="/src/shots/${file}.webp" width="${width}" height="${height}" alt="${escape(alt)}"${lazy ? ' loading="lazy" decoding="async"' : ''} /><figcaption>${escape(caption)}</figcaption></figure>`;
+/** `reveal`: uncovered as it scrolls into view, where effects are on. */
+const picture = ({ file, width, height, alt, caption, part: closeUp }: Shot, { lazy = true, reveal = true } = {}) =>
+  `<figure class="shot${reveal ? ' reveal' : ''}"><span class="frame${closeUp ? ` part-${closeUp}` : ''}"><img src="/src/shots/${file}.webp" width="${width}" height="${height}" alt="${escape(alt)}"${lazy ? ' loading="lazy" decoding="async"' : ''} /></span><figcaption>${escape(caption)}</figcaption></figure>`;
 
 const part = (item: Part): string => {
   if (typeof item === 'string') return `<p>${item}</p>`;
@@ -18,6 +19,7 @@ const part = (item: Part): string => {
   if ('rows' in item) return `<dl class="rows">${item.rows.map(([name, detail]) => `<div><dt>${escape(name)}</dt><dd>${detail}</dd></div>`).join('')}</dl>`;
   if ('code' in item) return exhibit({ label: item.label, text: item.code });
   if ('shot' in item) return picture(item.shot);
+  if ('walk' in item) return `<div class="walk"><div class="steps-beside">${item.walk.map(({ name, detail, shot }) => `<div class="step"><div class="step-text"><h3>${escape(name)}</h3><p>${detail}</p></div>${picture(shot, { reveal: false })}</div>`).join('')}</div></div>`;
   return `<ul class="sources">${item.links.map(link => `<li>${anchor(link, 'text-link out', 'opens in a new tab')}<span>${escape(link.note)}</span></li>`).join('')}</ul>`;
 };
 
@@ -92,7 +94,7 @@ function article(item: Project, study: CaseStudy, index: number) {
         <p class="lead">${escape(study.lead)}</p>
         <p class="actions">${projectLink(first!, item.name, 'button')}${rest.map(link => projectLink(link, item.name)).join('')}</p>
         <div class="facts-here">${facts(study)}${contents(study, 'On this page')}</div>
-        ${study.shot ? picture(study.shot, false) : ''}${study.sections.map(section).join('')}
+        ${study.shot ? picture(study.shot, { lazy: false }) : ''}${study.sections.map(section).join('')}
         <nav class="turn" aria-label="More projects">${turn('Previous', told[index - 1])}${turn('Next', told[index + 1])}</nav>
       </article>
     </main>
