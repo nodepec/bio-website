@@ -1,7 +1,7 @@
 import { expect, fitsTheScreen, test } from './site.mjs';
 
 const names = ['home', 'projects', 'about', 'challenges', 'writeups'];
-const places = [['/', 'home'], ['/#projects', 'projects'], ['/#about', 'about'], ['/challenges/', 'challenges'], ['/writeups/', 'writeups'], ['/writeups/pecan-coin-2024/', 'writeups'], ['/projects/website/', 'projects']];
+const places = [['/', 'home'], ['/#projects', 'projects'], ['/#about', 'about'], ['/challenges/', 'challenges'], ['/writeups/', 'writeups'], ['/writeups/pecan-coin-2024/', 'writeups'], ['/projects/', 'projects'], ['/projects/website/', 'projects']];
 
 test('every page offers the same five places, and marks the one it is in', async ({ page, returning }) => {
   for (const [path, here] of places) {
@@ -113,6 +113,29 @@ test('a theme saved by an older version changes nothing, and everything else tha
   expect(kept['nodepec:effects']).toBe('false');
   expect(kept['nodepec:flags']).toBe('0,2');
   expect(JSON.parse(kept['nodepec:challenges:v2']).notes).toEqual({ 'mission-log/1': 'kept' });
+});
+
+test('text set twice as large still fits the screen', async ({ page, returning }) => {
+  for (const path of ['/', '/#projects', '/#about', '/challenges/', '/writeups/', '/writeups/pecan-coin-2023/', '/projects/', '/projects/website/', '/projects/python-tools/']) {
+    await page.goto(path);
+    // What a browser's own text size does: every size on the page is measured from this one.
+    await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+    const past = await page.evaluate(() => {
+      const area = document.querySelector('#workspace');
+      const edge = area.getBoundingClientRect().right + 1;
+      const words = document.createTreeWalker(area, NodeFilter.SHOW_TEXT);
+      const found = [];
+      while (words.nextNode()) {
+        const { data, parentElement } = words.currentNode;
+        if (!data.trim() || parentElement.closest('pre, .sr-only, .cat-fallback')) continue;
+        const range = document.createRange();
+        range.selectNodeContents(words.currentNode);
+        if ([...range.getClientRects()].some(box => box.width > 1 && box.right > edge)) found.push(data.trim());
+      }
+      return { found, sideways: area.scrollWidth - area.clientWidth };
+    });
+    expect(past, path).toEqual({ found: [], sideways: 0 });
+  }
 });
 
 test.describe('with storage blocked', () => {

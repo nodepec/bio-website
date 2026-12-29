@@ -131,7 +131,7 @@
   @container workspace (max-width: 640px) {
     .case { grid-template-columns: minmax(0, 1fr); }
     .stage .hero { padding-top: 210px; }
-    .stage h1 { font-size: clamp(2.125rem, calc(14.6cqi - .3375rem), 4.5rem); }
+    .stage h1 { font-size: min(calc(14.6cqi - 5.4px), 4.5rem); }
   }
 }
 

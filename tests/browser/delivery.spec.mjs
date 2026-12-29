@@ -2,11 +2,12 @@ import { allProjects } from '../../src/content.ts';
 import { writeups } from '../../src/writeups.ts';
 import { expect, fitsTheScreen, test } from './site.mjs';
 
-const pages = { '/': '#home', '/challenges/': '#cases .case', '/writeups/': '.coins a', '/writeups/pecan-coin-2022/': '.steps summary', '/projects/website/': '.case-study section h2' };
+const pages = { '/': '#home', '/challenges/': '#cases .case', '/writeups/': '.coins a', '/writeups/pecan-coin-2022/': '.steps summary', '/projects/': '.projects li', '/projects/website/': '.case-study section h2' };
 const started = async (page, path) => {
   await expect(page.locator('body')).not.toHaveClass(/starting/);
   await expect(page.locator(pages[path]).first()).toBeVisible();
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), 'has its styles').toBe('rgb(4, 6, 11)');
+  // Asked until it is so: while a page is on its way back, the one without styles is still on the screen.
+  await expect(page.locator('html'), 'has its styles').toHaveCSS('background-color', 'rgb(4, 6, 11)');
 };
 
 test.describe('without a network', () => {
@@ -20,13 +21,13 @@ test.describe('without a network', () => {
     await context.setOffline(true);
     let visits = 0;
     page.on('request', request => { if (request.isNavigationRequest()) visits++; });
-    for (const path of ['/challenges/', '/writeups/', '/writeups/pecan-coin-2022/', '/projects/website/', '/']) {
+    for (const path of ['/challenges/', '/writeups/', '/writeups/pecan-coin-2022/', '/projects/', '/projects/website/', '/']) {
       await page.goto(path);
       await started(page, path);
     }
     // The pictures are not saved, and a page must not reload itself over that.
     await page.waitForTimeout(500);
-    expect(visits).toBe(5);
+    expect(visits).toBe(6);
   });
 });
 
@@ -56,7 +57,7 @@ test.describe('an address that leads nowhere', () => {
 test('the sitemap names every page, by the address the page gives itself', async ({ request }) => {
   const sitemap = await (await request.get('/sitemap.xml')).text();
   const addresses = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
-  expect(addresses).toHaveLength(3 + writeups.length + allProjects.filter(item => item.about).length);
+  expect(addresses).toHaveLength(4 + writeups.length + allProjects.filter(item => item.about).length);
   for (const address of addresses) {
     const answer = await request.get(new URL(address).pathname);
     expect(answer.status(), address).toBe(200);
@@ -81,6 +82,19 @@ test.describe('while a new version is being published', () => {
       await started(page, path);
     });
   }
+  test('leaving a page that is still loading does not bring the visitor back', async ({ page, returning }) => {
+    const asked = [];
+    page.on('request', request => { if (request.isNavigationRequest()) asked.push(new URL(request.url()).pathname); });
+    // The first page's files hang, and the next page takes a moment: the time in which a browser drops what it was loading.
+    await page.route('**/assets/**', async route => { if (asked.length < 2) await new Promise(done => setTimeout(done, 3000)); await route.continue().catch(() => {}); });
+    await page.route('**/writeups/', async route => { await new Promise(done => setTimeout(done, 600)); await route.continue().catch(() => {}); });
+    await page.goto('/projects/website/', { waitUntil: 'commit' });
+    await page.waitForTimeout(400);
+    await page.evaluate(() => { location.href = '/writeups/'; });
+    await page.waitForTimeout(2500);
+    expect(asked).toEqual(['/projects/website/', '/writeups/']);
+    await started(page, '/writeups/');
+  });
   test('a page whose files never come stops asking', async ({ page }) => {
     let visits = 0;
     page.on('request', request => { if (request.isNavigationRequest()) visits++; });

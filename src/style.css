@@ -235,14 +235,14 @@
 
   /* shared by projects and about */
   .page { padding-bottom: 40px; }
-  .view-title, .statement { padding: clamp(20px, 5cqi, 56px) var(--edge) clamp(20px, 3.4cqi, 36px); font-size: clamp(1.75rem, 5.4cqi, 3.25rem); font-stretch: 105%; font-weight: 700; line-height: 1.1; letter-spacing: -.05em; text-wrap: balance; }
+  .view-title, .statement { margin: 0; padding: clamp(20px, 5cqi, 56px) var(--edge) clamp(20px, 3.4cqi, 36px); font-size: clamp(min(1.75rem, 12cqi), 5.4cqi, 3.25rem); font-stretch: 105%; font-weight: 700; line-height: 1.1; letter-spacing: -.05em; text-wrap: balance; }
 
   /* projects */
   .feature { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px clamp(28px, 6cqi, 72px); padding: clamp(24px, 4.4cqi, 44px) var(--edge); overflow: clip; background: var(--solid); color: #fff; }
   /* A light under the pointer. The script only moves it; --mx and --my start off the card. */
   .feature::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(280px circle at var(--mx, -1000px) var(--my, -1000px), #ffffff2e, transparent 70%); opacity: 0; pointer-events: none; }
   .feature :focus-visible { outline-color: #fff; }
-  .feature h3 { font-size: clamp(1.375rem, 3.4cqi, 2rem); font-weight: 700; line-height: 1.15; letter-spacing: -.04em; }
+  .feature :is(h2, h3) { font-size: clamp(1.375rem, 3.4cqi, 2rem); font-weight: 700; line-height: 1.15; letter-spacing: -.04em; }
   .feature p { max-width: 52ch; margin: 14px 0 22px; text-wrap: pretty; }
   .cases { display: grid; align-content: center; gap: 20px; }
   .cases dt { font-weight: 600; }
@@ -254,8 +254,8 @@
   /* A project: its name and what it is made with, what it is, and then what there is to do with it, always in the same order. */
   .projects li { display: grid; grid-template: 'name about links' auto 'made about links' 1fr / minmax(0, 12em) minmax(0, 1fr) minmax(0, 16.5em); align-items: baseline; gap: 2px 28px; padding-block: 20px; border-bottom: 1px solid var(--line); }
   .projects li:last-child { border-bottom: 0; }
-  .projects h3 { grid-area: name; font-size: 1rem; }
-  .projects h3 a:hover { color: var(--accent); }
+  .projects :is(h2, h3) { grid-area: name; font-size: 1rem; }
+  .projects :is(h2, h3) a:hover { color: var(--accent); }
   .projects p { grid-area: about; max-width: 62ch; color: var(--muted); text-wrap: pretty; }
   .made { grid-area: made; color: var(--muted); font-size: .75rem; }
   .project-links { grid-area: links; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 20px; }
@@ -271,6 +271,7 @@
   .facts { display: grid; align-content: start; gap: 12px; }
   .facts > div { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); align-items: baseline; gap: 12px; }
   .facts dt { color: var(--muted); }
+  .facts dd { overflow-wrap: anywhere; }
   .redacted { padding-inline: 6px; background: var(--ink); color: var(--ink); }
   .redacted:hover { color: var(--ground); }
   .clock { color: var(--accent); }
@@ -301,10 +302,15 @@
     .feature, .about-grid { grid-template-columns: minmax(0, 1fr); }
     .cat-fallback { top: 8%; right: auto; left: var(--edge); }
     .home::after { background: linear-gradient(var(--ground), transparent 60px), linear-gradient(0deg, var(--ground) 30%, transparent 62%); }
-    h1 { font-size: clamp(3.125rem, 17.5cqi, 6.5rem); }
+    h1 { font-size: min(17.5cqi, 6.5rem); }
     .hero .button { flex-basis: 100%; justify-content: center; }
   }
-  @media (max-height: 520px) { .hero { padding-top: 90px; } h1 { font-size: clamp(2.75rem, 9cqi, 5rem); } }
+  /* Measured in the size of the text: a phone with large text. A label goes above what it names, and not beside it. */
+  @container workspace (max-width: 20em) {
+    .skills > div, .facts > div, .picks li a { grid-template-columns: minmax(0, 1fr); }
+    .picks .brief { grid-column: auto; }
+  }
+  @media (max-height: 520px) { .hero { padding-top: 90px; } h1 { font-size: clamp(min(2.75rem, 17.5cqi), 9cqi, 5rem); } }
 }
 
 @layer overlays {

@@ -51,7 +51,6 @@
   /* Measured in the size of the text, so large text gets the stacked facts on a wider screen too. */
   @container workspace (max-width: 24em) {
     .facts-here .facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
-    .facts-here .facts dd { overflow-wrap: anywhere; }
   }
 }
 

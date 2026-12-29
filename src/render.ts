@@ -1,7 +1,7 @@
-import { aboutPage, cat, featured, links, linksOf, picks, profile, projects, site, skills, type Project } from './content.ts';
+import { cat, featured, links, picks, profile, site, skills } from './content.ts';
 import { anchor, escape } from './html.ts';
 import { bar, homeBar } from './page.ts';
-import { projectLink, projectPages } from './render-projects.ts';
+import { projectList, projectPages } from './render-projects.ts';
 import { writeupPages } from './render-writeups.ts';
 
 /* Build-time HTML for the pages, so the site is complete without JavaScript. */
@@ -30,37 +30,6 @@ const selected = () => `
     </ul>
   </section>`;
 
-/** The project's name leads to the most there is to read about it. */
-const titleOf = (item: Project) => {
-  const href = item.about ? aboutPage(item) : item.open?.href;
-  return href ? `<a href="${href}">${escape(item.name)}</a>` : escape(item.name);
-};
-const linkRow = (item: Project, first = 'text-link') => linksOf(item).map((link, index) => projectLink(link, item.name, index ? 'text-link' : first)).join('');
-
-const work = () => `
-  <h2 class="view-title">Stuff I’ve made</h2>
-  <article class="feature">
-    <div class="feature-copy">
-      <h3>${escape(featured.name)}</h3>
-      <p>${escape(featured.summary)}</p>
-      <div class="actions">${linkRow(featured, 'button invert')}</div>
-    </div>
-    <dl class="cases">
-      ${featured.cases.map(item => `<div>
-        <dt>${escape(item.name)}${item.note ? ` <small>${escape(item.note)}</small>` : ''}</dt>
-        <dd><span class="pips" aria-hidden="true">${'<i></i>'.repeat(item.records)}</span>${item.records} records</dd>
-      </div>`).join('')}
-    </dl>
-  </article>
-  <ul class="projects">
-    ${projects.map(item => `<li>
-      <h3>${titleOf(item)}</h3>
-      <p>${escape(item.summary)}</p>
-      <span class="made">${escape(item.made)}</span>
-      <span class="project-links">${linkRow(item)}</span>
-    </li>`).join('')}
-  </ul>`;
-
 const about = () => `
   <h2 class="statement">${escape(profile.statement)}</h2>
   <div class="about-grid">
@@ -85,7 +54,7 @@ const about = () => `
   </section>`;
 
 const slots: Readonly<Record<string, () => string>> = {
-  home, picks: selected, projects: work, about,
+  home, picks: selected, projects: () => projectList(), about,
   'bar-home': homeBar,
   'bar-challenges': () => bar({ current: 'challenges', own: '#/' }),
   'bar-lost': () => bar({ here: 'not found' }),

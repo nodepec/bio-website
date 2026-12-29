@@ -25,7 +25,7 @@
   /* All of them */
   .gallery-head { padding: clamp(20px, 4cqi, 44px) var(--edge) clamp(20px, 3.4cqi, 40px); }
   .gallery-head .tagline { margin: 0; }
-  .gallery-head h1 { margin: 14px 0 18px; font-size: clamp(2.375rem, 8.2cqi, 5.75rem); }
+  .gallery-head h1 { margin: 14px 0 18px; font-size: clamp(min(2.375rem, 15cqi), 8.2cqi, 5.75rem); }
   .gallery-head .lead { max-width: 62ch; margin-bottom: 0; }
   .coins { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 36px clamp(18px, 2.6cqi, 40px); padding: clamp(24px, 4cqi, 52px) var(--edge); background: var(--field); color: #fff; }
   .coins a { display: block; perspective: 900px; }

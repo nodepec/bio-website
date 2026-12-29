@@ -14,7 +14,7 @@ npm run build    # type-check, then bundle into dist/
 npm start        # serve dist/ on port 3000 with the production headers
 ```
 
-`npm run test:browsers` opens the built site in the engines of Chrome, Firefox and Safari, on desktop and phone sizes. It needs `npx playwright install` once. Both kinds of test run on every pull request, and `main` only takes what passes.
+`npm run test:browsers` opens the built site in the engines of Chrome, Firefox and Safari, on desktop and phone sizes. It needs `npx playwright install` once. Both kinds of test run on every pull request, each engine on a machine of its own, and `main` only takes what passes.
 
 ## Change the content
 
@@ -25,7 +25,7 @@ A project marked `about: true` gets a page at `/projects/<slug>/`. What that pag
 ## What is in it
 
 - **Five places, one top bar:** home, projects and about are three views of the first page. The Challenges and the writeups are pages of their own. Every page gets its bar from [`src/page.ts`](src/page.ts), marks where the visitor is, and folds the names into a menu where they do not fit. The pages work without JavaScript, and links to the older pages (`#skills`, `#links` and so on) still land in the right place.
-- **[Project pages](src/case-studies.ts):** a page about each project with something to say, at `/projects/<slug>/`: what it is, how it is put together, and where to look in its source. Plain HTML, with a link to every section.
+- **[Project pages](src/case-studies.ts):** the whole list at `/projects/`, the same one the home page shows, and a page about each project with something to say, at `/projects/<slug>/`: what it is, how it is put together, and where to look in its source. Plain HTML, with a link to every section.
 - **[The Challenges](challenges/):** a second page at `/challenges/`, with its own case files, notebook and cipher tools. Notes and progress save in the visitor's browser and are never sent anywhere. The stories are in [`challenges/data.js`](challenges/data.js); a test compares every clue, ciphertext and hint with the originals.
 - **[Writeups](src/writeups.ts):** how the puzzles on the Pecan+ coins were solved, at `/writeups/` and a page for each coin. They are plain HTML that works without JavaScript. Every step stays closed until it is opened, has an address of its own, and opens for printing. A test works each answer out again from what is on the coin.
 - **Lost visitors:** an address that leads nowhere gets [`404.html`](404.html), with the cat and the way back. The build lists every real page in `sitemap.xml`.

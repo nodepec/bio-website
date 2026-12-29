@@ -7,15 +7,17 @@ import { renderPage } from '../src/render.ts';
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 /** Load a page in one tab. `missing` are the elements that fail. Returns the pause before each reload asked for. */
-function visit(storage, missing = [], { fetch, timers = [], reload = () => {} } = {}) {
-  const listeners = {};
+function visit(storage, missing = [], { fetch, timers = [], reload = () => {}, leaves, listeners = {} } = {}) {
   const reloads = [];
   vm.runInNewContext(read('public/recover.js'), {
     sessionStorage: storage,
     addEventListener(name, handler) { listeners[name] = handler; },
+    removeEventListener(name, handler) { if (listeners[name] === handler) delete listeners[name]; },
+    navigation: { addEventListener(name, handler) { listeners[name] = handler; } },
     location: { reload }, fetch,
     setTimeout(retry, pause) { reloads.push(pause); timers.push(retry); },
   });
+  leaves?.(listeners);
   if (listeners.error) for (const target of missing) listeners.error({ target });
   listeners.load?.();
   return reloads;
@@ -46,6 +48,25 @@ test('every missing file is fetched past the browser cache before the page is as
   assert.deepEqual(steps, [], 'not before the pause is over, because the files may still be on their way');
   await timers[0]();
   assert.deepEqual(steps, [`reload ${style.href}`, `reload ${script.src}`, 'page']);
+});
+
+test('files dropped because the visitor is leaving do not take them back', async () => {
+  const storage = tab();
+  assert.deepEqual(visit(storage, [style, script], { leaves: on => on.beforeunload() }), []);
+  assert.deepEqual(visit(storage, [style], { leaves: on => on.navigate({ destination: { sameDocument: false } }) }), []);
+  assert.deepEqual(visit(storage, [style], { leaves: on => on.navigate({ destination: { sameDocument: true } }) }), [0], 'a link within the page is not leaving, and nothing was counted before');
+  // Leaving during the pause before a reload.
+  const [timers, listeners, steps] = [[], {}, []];
+  visit(tab(), [style], { fetch: async () => {}, timers, listeners, reload: () => steps.push('page') });
+  listeners.beforeunload();
+  await timers[0]();
+  assert.deepEqual(steps, []);
+});
+
+test('a complete page stops listening for the visitor leaving', () => {
+  const listeners = {};
+  visit(tab(), [], { listeners });
+  assert.equal(listeners.beforeunload, undefined);
 });
 
 test('other errors never reload the page', () => {
